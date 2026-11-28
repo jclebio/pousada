@@ -11,7 +11,8 @@ interface CheckoutModalProps {
 
 export const CheckoutModal: React.FC<CheckoutModalProps> = ({ quarto, onFechar, onConfirmar }) => {
   const hosp = quarto.hospedagemAtual;
-  const saldo = hosp?.saldoAReceber ?? 0;
+  const faturadoEmpresa = Boolean(hosp?.faturadoEmpresa);
+  const saldo = faturadoEmpresa ? 0 : (hosp?.saldoAReceber ?? 0);
 
   const [valorPagoStr, setValorPagoStr] = useState(saldo > 0 ? saldo.toFixed(2) : '0');
   const [observacaoLimpeza, setObservacaoLimpeza] = useState('');
@@ -68,12 +69,18 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({ quarto, onFechar, 
                 <span>Total da hospedagem:</span>
                 <strong>{formatarMoeda(hosp.valorTotal)}</strong>
               </div>
-              <div className="flex justify-between text-xs">
-                <span>Saldo pendente atual:</span>
-                <strong className={saldo > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                  {formatarMoeda(saldo)}
-                </strong>
-              </div>
+              {faturadoEmpresa ? (
+                <div className="mt-2 rounded-lg bg-indigo-50 border border-indigo-200 px-3 py-2 text-xs font-bold text-indigo-800">
+                  Faturado para empresa: {hosp.nomeEmpresa || 'Conveniada'}. Não cobrar o hóspede no balcão.
+                </div>
+              ) : (
+                <div className="flex justify-between text-xs">
+                  <span>Saldo pendente atual:</span>
+                  <strong className={saldo > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                    {formatarMoeda(saldo)}
+                  </strong>
+                </div>
+              )}
             </div>
           )}
 

@@ -23,6 +23,12 @@ public record EditarHospedagemRequest(
         BigDecimal valorPagoCheckin,
 
         @NotBlank(message = "Informe o motivo da alteração para registro de auditoria.")
-        String motivo
+        String motivo,
+
+        Boolean cafeManhaIncluso,
+
+        Boolean faturadoEmpresa,
+
+        Long empresaId
 ) {
 }

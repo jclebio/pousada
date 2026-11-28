@@ -21,6 +21,7 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
             SELECT h FROM Hospedagem h
             JOIN FETCH h.quarto q
             JOIN FETCH h.usuarioRegistro u
+            LEFT JOIN FETCH h.empresa e
             WHERE q.id = :quartoId AND h.statusHospedagem = :status
             ORDER BY h.id DESC
             """)
@@ -39,6 +40,7 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
             SELECT h FROM Hospedagem h
             JOIN FETCH h.quarto q
             JOIN FETCH h.usuarioRegistro u
+            LEFT JOIN FETCH h.empresa e
             WHERE q.id = :quartoId AND h.statusHospedagem IN :statuses
             ORDER BY h.dataCheckin ASC, h.id ASC
             """)
@@ -49,6 +51,7 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
             SELECT h FROM Hospedagem h
             JOIN FETCH h.quarto q
             JOIN FETCH h.usuarioRegistro u
+            LEFT JOIN FETCH h.empresa e
             WHERE h.statusHospedagem IN :statuses
             ORDER BY h.dataCheckin ASC, h.id ASC
             """)
@@ -62,4 +65,20 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
             """)
     List<Hospedagem> buscarParaRelatorioAteDataFim(@Param("statuses") Collection<StatusHospedagem> statuses,
                                                    @Param("dataFim") LocalDate dataFim);
+
+    @Query("""
+            SELECT h FROM Hospedagem h
+            JOIN FETCH h.quarto q
+            JOIN FETCH h.empresa e
+            WHERE h.faturadoEmpresa = true
+              AND e.id = :empresaId
+              AND h.statusHospedagem IN :statuses
+              AND h.dataCheckin >= :dataInicio
+              AND h.dataCheckin <= :dataFim
+            ORDER BY h.dataCheckin ASC, h.id ASC
+            """)
+    List<Hospedagem> buscarFaturadasPorEmpresaEPeriodo(@Param("empresaId") Long empresaId,
+                                                       @Param("statuses") Collection<StatusHospedagem> statuses,
+                                                       @Param("dataInicio") LocalDate dataInicio,
+                                                       @Param("dataFim") LocalDate dataFim);
 }

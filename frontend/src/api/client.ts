@@ -4,15 +4,19 @@ import type {
   CheckinPayload,
   CriarUsuarioPayload,
   EditarHospedagemPayload,
+  EmpresaConveniada,
+  EmpresaConveniadaPayload,
   HistoricoPage,
   HospedagemResponse,
   LoginResponse,
   QuartoMapa,
   QuartoRequest,
+  RelatorioEmpresa,
   RelatorioVacancia,
   RenovarDiariaPayload,
   ReservaItem,
   ReservaPayload,
+  StatusPagamentoEmpresa,
   StatusQuarto,
   UsuarioDetalhes,
   UsuarioResumo
@@ -238,5 +242,48 @@ export const api = {
   relatorioVacancia: (dataInicio: string, dataFim: string) =>
     requisitar<RelatorioVacancia>(
       `/relatorios/vacancia?dataInicio=${encodeURIComponent(dataInicio)}&dataFim=${encodeURIComponent(dataFim)}`
-    )
+    ),
+
+  listarEmpresas: (apenasAtivas = false) =>
+    requisitar<EmpresaConveniada[]>(`/empresas?apenasAtivas=${apenasAtivas}`),
+
+  criarEmpresa: (payload: EmpresaConveniadaPayload) =>
+    requisitar<EmpresaConveniada>('/empresas', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  atualizarEmpresa: (id: number, payload: EmpresaConveniadaPayload) =>
+    requisitar<EmpresaConveniada>(`/empresas/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload)
+    }),
+
+  relatorioEmpresas: (
+    empresaId: number,
+    dataInicio: string,
+    dataFim: string,
+    statusPagamento?: StatusPagamentoEmpresa | ''
+  ) => {
+    const params = new URLSearchParams({
+      empresaId: String(empresaId),
+      dataInicio,
+      dataFim
+    });
+    if (statusPagamento) {
+      params.set('statusPagamento', statusPagamento);
+    }
+    return requisitar<RelatorioEmpresa>(`/relatorios/empresas?${params.toString()}`);
+  },
+
+  quitarEmpresa: (hospedagemId: number) =>
+    requisitar<HospedagemResponse>(`/hospedagens/${hospedagemId}/quitar-empresa`, {
+      method: 'PATCH'
+    }),
+
+  quitarEmpresaEmLote: (hospedagemIds: number[]) =>
+    requisitar<HospedagemResponse[]>('/hospedagens/quitar-empresa-lote', {
+      method: 'PATCH',
+      body: JSON.stringify({ hospedagemIds })
+    })
 };

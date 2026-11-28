@@ -6,11 +6,12 @@ import { LoginPage } from './pages/LoginPage';
 import { MapaOperacionalPage } from './pages/MapaOperacionalPage';
 import { RelatoriosPage } from './pages/RelatoriosPage';
 import { HistoricoPage } from './pages/HistoricoPage';
+import { EmpresasCobrancaPage } from './pages/EmpresasCobrancaPage';
 import { WhatsAppModal } from './components/common/WhatsAppModal';
 import { ModalMeuPerfil } from './components/perfil/ModalMeuPerfil';
 
 const AppShell: React.FC = () => {
-  const { usuario, carregandoSessao, isGerente } = useAuth();
+  const { usuario, carregandoSessao, isGerente, isVisualizador } = useAuth();
   const [abaAtiva, setAbaAtiva] = useState<AbaAtiva>('mapa');
   const [sinalAtualizacao, setSinalAtualizacao] = useState(0);
   const [atualizando, setAtualizando] = useState(false);
@@ -38,8 +39,11 @@ const AppShell: React.FC = () => {
     return <LoginPage />;
   }
 
-  const abaEfetiva: AbaAtiva =
-    !isGerente && abaAtiva === 'relatorios' ? 'mapa' : abaAtiva;
+  const abaEfetiva: AbaAtiva = isVisualizador
+    ? 'mapa'
+    : !isGerente && abaAtiva === 'relatorios'
+      ? 'mapa'
+      : abaAtiva;
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -65,6 +69,8 @@ const AppShell: React.FC = () => {
             onMudarEstadoCarregamento={setAtualizando}
             onNotificarMensagemWhatsapp={handleNotificarMensagemWhatsapp}
           />
+        ) : abaEfetiva === 'empresas' ? (
+          <EmpresasCobrancaPage />
         ) : abaEfetiva === 'historico' ? (
           <HistoricoPage />
         ) : (
@@ -86,7 +92,9 @@ const AppShell: React.FC = () => {
         abaInicial={modalPerfilAbaInicial}
       />
 
-      <BottomNav abaAtiva={abaEfetiva} onSelecionarAba={setAbaAtiva} />
+      {!isVisualizador && (
+        <BottomNav abaAtiva={abaEfetiva} onSelecionarAba={setAbaAtiva} />
+      )}
     </div>
   );
 };

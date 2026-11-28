@@ -32,6 +32,7 @@ public class UsuarioController {
     }
 
     @PutMapping("/meu-perfil")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
     public ResponseEntity<UsuarioDetalhesResponse> atualizarMeuPerfil(
             @Valid @RequestBody AtualizarMeuPerfilRequest request,
             @AuthenticationPrincipal UsuarioPrincipal principal

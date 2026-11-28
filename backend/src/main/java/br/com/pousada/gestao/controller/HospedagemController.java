@@ -5,6 +5,7 @@ import br.com.pousada.gestao.dto.hospedagem.CheckinRequest;
 import br.com.pousada.gestao.dto.hospedagem.EditarHospedagemRequest;
 import br.com.pousada.gestao.dto.hospedagem.EstornoRequest;
 import br.com.pousada.gestao.dto.hospedagem.HospedagemResponse;
+import br.com.pousada.gestao.dto.hospedagem.QuitarEmpresaLoteRequest;
 import br.com.pousada.gestao.dto.hospedagem.RenovarHospedagemRequest;
 import br.com.pousada.gestao.dto.hospedagem.ReservaRequest;
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
@@ -60,11 +61,13 @@ public class HospedagemController {
     }
 
     @GetMapping("/reservas")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
     public ResponseEntity<List<HospedagemResponse>> listarReservas() {
         return ResponseEntity.ok(hospedagemService.listarReservasAtivas());
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
     public ResponseEntity<Page<HospedagemResponse>> listarHistorico(
             @RequestParam(required = false) Set<StatusHospedagem> status,
             @RequestParam(required = false) Long quartoId,
@@ -80,6 +83,7 @@ public class HospedagemController {
     }
 
     @GetMapping("/exportar/csv")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
     public ResponseEntity<byte[]> exportarCsv(
             @RequestParam(required = false) Set<StatusHospedagem> status,
             @RequestParam(required = false) Long quartoId,
@@ -130,5 +134,23 @@ public class HospedagemController {
             @AuthenticationPrincipal UsuarioPrincipal principal
     ) {
         return ResponseEntity.ok(hospedagemService.editarHospedagem(id, request, principal));
+    }
+
+    @PatchMapping("/{id}/quitar-empresa")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
+    public ResponseEntity<HospedagemResponse> quitarEmpresa(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(hospedagemService.quitarEmpresa(id, principal));
+    }
+
+    @PatchMapping("/quitar-empresa-lote")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
+    public ResponseEntity<List<HospedagemResponse>> quitarEmpresaEmLote(
+            @Valid @RequestBody QuitarEmpresaLoteRequest request,
+            @AuthenticationPrincipal UsuarioPrincipal principal
+    ) {
+        return ResponseEntity.ok(hospedagemService.quitarEmpresaEmLote(request.hospedagemIds(), principal));
     }
 }

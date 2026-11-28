@@ -1,9 +1,11 @@
 import React from 'react';
 import {
   AlertTriangle,
+  Building2,
   CalendarClock,
   CalendarPlus,
   CheckCircle2,
+  Coffee,
   LogIn,
   LogOut,
   MessageSquarePlus,
@@ -19,14 +21,15 @@ import { formatarDataBR, formatarMoeda } from '../../utils/formatters';
 interface QuartoCardProps {
   quarto: QuartoMapa;
   isGerente: boolean;
-  onAbrirCheckin: (quarto: QuartoMapa, reserva?: HospedagemResumoMapa | null) => void;
-  onAbrirReserva: (quarto: QuartoMapa) => void;
-  onAbrirCheckout: (quarto: QuartoMapa) => void;
-  onAbrirManutencao: (quarto: QuartoMapa) => void;
-  onAbrirObservacao: (quarto: QuartoMapa) => void;
-  onAbrirEstorno: (quarto: QuartoMapa) => void;
-  onAbrirEdicaoQuarto: (quarto: QuartoMapa) => void;
-  onAlterarStatusDireto: (quarto: QuartoMapa, novoStatus: StatusQuarto) => void;
+  ocultarFinanceiro?: boolean;
+  onAbrirCheckin?: (quarto: QuartoMapa, reserva?: HospedagemResumoMapa | null) => void;
+  onAbrirReserva?: (quarto: QuartoMapa) => void;
+  onAbrirCheckout?: (quarto: QuartoMapa) => void;
+  onAbrirManutencao?: (quarto: QuartoMapa) => void;
+  onAbrirObservacao?: (quarto: QuartoMapa) => void;
+  onAbrirEstorno?: (quarto: QuartoMapa) => void;
+  onAbrirEdicaoQuarto?: (quarto: QuartoMapa) => void;
+  onAlterarStatusDireto?: (quarto: QuartoMapa, novoStatus: StatusQuarto) => void;
   onCancelarReserva?: (reservaId: number) => void;
   onAbrirRenovacao?: (quarto: QuartoMapa) => void;
   onAbrirEdicaoHospedagem?: (quarto: QuartoMapa) => void;
@@ -89,6 +92,7 @@ const ESTILOS_STATUS: Record<
 export const QuartoCard: React.FC<QuartoCardProps> = ({
   quarto,
   isGerente,
+  ocultarFinanceiro = false,
   onAbrirCheckin,
   onAbrirReserva,
   onAbrirCheckout,
@@ -123,23 +127,25 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
             </div>
             <p className="mt-0.5 text-xs text-slate-600">
               {quarto.descricao || 'Suíte padrão'} • Até {quarto.capacidadeMaxima} pessoa(s)
-              {quarto.diariaPadrao != null && ` • ${formatarMoeda(quarto.diariaPadrao)}/noite`}
+              {!ocultarFinanceiro && quarto.diariaPadrao != null && ` • ${formatarMoeda(quarto.diariaPadrao)}/noite`}
             </p>
           </div>
 
           <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => onAbrirObservacao(quarto)}
-              title="Editar observação rápida"
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 active:scale-95 hover:bg-slate-50"
-            >
-              <MessageSquarePlus className="h-4 w-4" />
-            </button>
-            {isGerente && (
+            {onAbrirObservacao && (
               <button
                 type="button"
-                onClick={() => onAbrirEdicaoQuarto(quarto)}
+                onClick={() => onAbrirObservacao?.(quarto)}
+                title="Editar observação rápida"
+                className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 active:scale-95 hover:bg-slate-50"
+              >
+                <MessageSquarePlus className="h-4 w-4" />
+              </button>
+            )}
+            {isGerente && onAbrirEdicaoQuarto && (
+              <button
+                type="button"
+                onClick={() => onAbrirEdicaoQuarto?.(quarto)}
                 title="Editar cadastro do quarto"
                 className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 active:scale-95 hover:bg-slate-50"
               >
@@ -180,16 +186,40 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </strong>{' '}
                 ({hosp.quantidadeDiarias}d)
               </span>
-              {hosp.saldoAReceber > 0 ? (
-                <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
-                  Falta {formatarMoeda(hosp.saldoAReceber)}
+              {!ocultarFinanceiro && hosp.faturadoEmpresa ? (
+                <span className="rounded-md bg-indigo-100 px-2 py-0.5 font-bold text-indigo-800">
+                  Faturado Empresa
                 </span>
               ) : (
-                <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
-                  Quitado ({formatarMoeda(hosp.valorTotal)})
-                </span>
+                !ocultarFinanceiro && hosp.saldoAReceber != null && (
+                  hosp.saldoAReceber > 0 ? (
+                    <span className="rounded-md bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                      Falta {formatarMoeda(hosp.saldoAReceber)}
+                    </span>
+                  ) : (
+                    <span className="rounded-md bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-800">
+                      Quitado ({formatarMoeda(hosp.valorTotal)})
+                    </span>
+                  )
+                )
               )}
             </div>
+            {(hosp.cafeManhaIncluso || (!ocultarFinanceiro && hosp.faturadoEmpresa)) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {hosp.cafeManhaIncluso && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    <Coffee className="h-3 w-3" />
+                    Café incluso
+                  </span>
+                )}
+                {!ocultarFinanceiro && hosp.faturadoEmpresa && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                    <Building2 className="h-3 w-3" />
+                    Empresa: {hosp.nomeEmpresa || 'Conveniada'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -208,17 +238,19 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
             <div className="flex items-center justify-between text-[11px] text-sky-700">
               <span>
                 {quarto.proximaReserva.quantidadePessoas} pessoa(s)
-                {quarto.proximaReserva.valorAntecipado > 0 &&
+                {!ocultarFinanceiro && quarto.proximaReserva.valorAntecipado != null && quarto.proximaReserva.valorAntecipado > 0 &&
                   ` • Sinal: ${formatarMoeda(quarto.proximaReserva.valorAntecipado)}`}
               </span>
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => onAbrirCheckin(quarto, quarto.proximaReserva)}
-                  className="font-bold text-emerald-700 hover:underline active:scale-95"
-                >
-                  Dar Entrada
-                </button>
+                {onAbrirCheckin && (
+                  <button
+                    type="button"
+                    onClick={() => onAbrirCheckin?.(quarto, quarto.proximaReserva)}
+                    className="font-bold text-emerald-700 hover:underline active:scale-95"
+                  >
+                    Dar Entrada
+                  </button>
+                )}
                 {onCancelarReserva && (
                   <button
                     type="button"
@@ -246,14 +278,14 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
           </div>
         )}
 
-        {/* Botões de Ação Contextuais (Mobile Touch >= 44px) */}
-        {quarto.ativo && (
+        {/* Botões de Ação Contextuais — ocultos quando nenhum handler de ação está presente (ex.: perfil VISUALIZADOR) */}
+        {quarto.ativo && onAbrirCheckin && (
           <div className="pt-1 flex flex-wrap gap-2">
             {quarto.status === 'DISPONIVEL' && (
               <>
                 <button
                   type="button"
-                  onClick={() => onAbrirCheckin(quarto)}
+                  onClick={() => onAbrirCheckin?.(quarto)}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98] hover:bg-emerald-700"
                 >
                   <LogIn className="h-4 w-4" />
@@ -261,7 +293,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAbrirReserva(quarto)}
+                  onClick={() => onAbrirReserva?.(quarto)}
                   className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-sky-300 bg-white px-3 py-2.5 text-xs font-bold text-sky-700 active:scale-[0.98]"
                 >
                   <CalendarClock className="h-4 w-4" />
@@ -269,7 +301,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAbrirManutencao(quarto)}
+                  onClick={() => onAbrirManutencao?.(quarto)}
                   className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
                 >
                   <Wrench className="h-4 w-4" />
@@ -281,7 +313,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => onAbrirCheckin(quarto, hosp)}
+                  onClick={() => onAbrirCheckin?.(quarto, hosp)}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98] hover:bg-sky-700"
                 >
                   <LogIn className="h-4 w-4" />
@@ -298,7 +330,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 )}
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'DISPONIVEL')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
                   className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
                 >
                   Liberar
@@ -310,7 +342,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => onAbrirCheckout(quarto)}
+                  onClick={() => onAbrirCheckout?.(quarto)}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98] hover:bg-rose-700"
                 >
                   <LogOut className="h-4 w-4" />
@@ -330,7 +362,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 {isGerente && hosp && (
                   <button
                     type="button"
-                    onClick={() => onAbrirEstorno(quarto)}
+                    onClick={() => onAbrirEstorno?.(quarto)}
                     className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-rose-300 bg-white px-3 py-2.5 text-xs font-bold text-rose-700 active:scale-[0.98]"
                   >
                     <RotateCcw className="h-4 w-4" />
@@ -344,7 +376,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'EM_LIMPEZA')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'EM_LIMPEZA')}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-purple-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm active:scale-[0.98]"
                 >
                   <Sparkles className="h-4 w-4" />
@@ -352,7 +384,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'DISPONIVEL')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm active:scale-[0.98]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -360,7 +392,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAbrirManutencao(quarto)}
+                  onClick={() => onAbrirManutencao?.(quarto)}
                   className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
                 >
                   <Wrench className="h-4 w-4" />
@@ -372,7 +404,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'DISPONIVEL')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -380,7 +412,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAbrirManutencao(quarto)}
+                  onClick={() => onAbrirManutencao?.(quarto)}
                   className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
                 >
                   <Wrench className="h-4 w-4" />
@@ -392,7 +424,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
               <>
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'DISPONIVEL')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
                   className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm active:scale-[0.98]"
                 >
                   <CheckCircle2 className="h-4 w-4" />
@@ -400,7 +432,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => onAlterarStatusDireto(quarto, 'AGUARDANDO_LIMPEZA')}
+                  onClick={() => onAlterarStatusDireto?.(quarto, 'AGUARDANDO_LIMPEZA')}
                   className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-amber-300 bg-white px-3 py-2.5 text-xs font-bold text-amber-700 active:scale-[0.98]"
                 >
                   <Sparkles className="h-4 w-4" />

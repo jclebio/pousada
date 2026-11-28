@@ -444,6 +444,7 @@ export const ModalMeuPerfil: React.FC<ModalMeuPerfilProps> = ({ aberto, onFechar
                       >
                         <option value="ATENDENTE">ATENDENTE</option>
                         <option value="GERENTE">GERENTE</option>
+                        <option value="VISUALIZADOR">VISUALIZADOR (Somente Leitura)</option>
                       </select>
                     </div>
                   </div>
@@ -533,6 +534,7 @@ export const ModalMeuPerfil: React.FC<ModalMeuPerfilProps> = ({ aberto, onFechar
                       >
                         <option value="ATENDENTE">ATENDENTE</option>
                         <option value="GERENTE">GERENTE</option>
+                        <option value="VISUALIZADOR">VISUALIZADOR (Somente Leitura)</option>
                       </select>
                     </div>
 

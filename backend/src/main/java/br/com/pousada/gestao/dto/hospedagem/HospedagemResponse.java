@@ -1,6 +1,7 @@
 package br.com.pousada.gestao.dto.hospedagem;
 
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
+import br.com.pousada.gestao.domain.enums.StatusPagamentoEmpresa;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -24,6 +25,12 @@ public record HospedagemResponse(
         BigDecimal totalRecebido,
         BigDecimal saldoAReceber,
         String registradoPor,
-        String mensagemWhatsapp
+        String mensagemWhatsapp,
+        Boolean cafeManhaIncluso,
+        Boolean faturadoEmpresa,
+        Long empresaId,
+        String nomeEmpresa,
+        StatusPagamentoEmpresa statusPagamentoEmpresa,
+        LocalDateTime dataQuitacaoEmpresa
 ) {
 }

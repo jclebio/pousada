@@ -1,11 +1,62 @@
 # Backlog — Pousada Gestão
 
-> Atualizado em: 2026-11-23  
+> Atualizado em: 2026-11-28  
 > Monorepo: `backend/` (Java 21 / Spring Boot 3.4 / PostgreSQL 16 / Flyway) + `frontend/` (React 18 / TypeScript / Vite / Tailwind)
 
 ---
 
 ## Prioridade Alta
+
+### ✅ Item 9 — Café da manhã incluso e Empresas Conveniadas (Faturamento Posterior)
+**Status:** Implementado (2026-11-28)
+
+**Problema:** A equipe precisava identificar rapidamente nos cards dos quartos se a hospedagem inclui café da manhã e controlar estadias faturadas para empresas conveniadas (como `Lima Transportes` e `CLC`), evitando cobrança no balcão/caixa do dia e gerando relatório de cobrança por período e empresa.
+
+**Solução implementada:**
+- **Banco de Dados:** Migration Flyway `V8__cafe_manha_e_empresas_conveniadas.sql` criando a tabela `empresas_conveniadas` (pré-populada com `'Lima Transportes'` e `'CLC'`) e adicionando `cafe_manha_incluso`, `empresa_id`, `faturado_empresa`, `status_pagamento_empresa` (`NAO_APLICAVEL`, `PENDENTE`, `PAGO`) e `data_quitacao_empresa` em `hospedagens`.
+- **Backend:**
+  - Entidade `EmpresaConveniada`, enum `StatusPagamentoEmpresa`, `EmpresaConveniadaRepository`, `EmpresaConveniadaService` e `EmpresaConveniadaController` (`GET /api/empresas`, `POST`/`PUT /api/empresas` para `GERENTE`).
+  - `HospedagemService` e DTOs atualizados para suportar `cafeManhaIncluso`, `faturadoEmpresa` e `empresaId`, mantendo recebimento imediato zerado no caixa da recepção quando faturada para empresa e bloqueando cobrança no check-out.
+  - Endpoints de quitação `PATCH /api/hospedagens/{id}/quitar-empresa` e `PATCH /api/hospedagens/quitar-empresa-lote` com auditoria `QUITACAO_EMPRESA` em `historico_operacoes`.
+  - `RelatorioEmpresaService` e `GET /api/relatorios/empresas` (acessível por `GERENTE` e `ATENDENTE`) com filtros de empresa, período e status e totais consolidados.
+  - Testes automatizados em `PousadaFluxoOperacionalERelatorioTest` cobrindo café da manhã, vínculo com empresa, bloqueio de cobrança no check-out, relatório e quitação.
+- **Frontend:**
+  - `CheckinModal`, `CheckoutModal` e `QuartoCard` atualizados com checkbox de café da manhã, seletor de empresa conveniada, selo *"Café incluso"*, etiqueta *"Empresa: ..."* e alerta no check-out.
+  - Nova aba **"Empresas"** (`EmpresasCobrancaPage`) com filtros por empresa/período/status, gerenciamento de empresas (`GERENTE`), resumo de valores a cobrar, quitação individual/em lote, cópia formatada para WhatsApp/E-mail e impressão/PDF (`@media print`).
+
+**Critério de aceite:**
+- [x] Check-in salva `cafe_manha_incluso` e exibe selo no card do quarto.
+- [x] Check-in vinculado a empresa conveniada não entra no caixa do dia e exibe identificação no card e no check-out.
+- [x] Relatório por empresa e período calcula totais e permite copiar resumo, imprimir/salvar PDF e marcar como pago.
+- [x] Testes de backend (`mvn test`) e build do frontend (`npm run build`) passando.
+
+---
+
+### ✅ Item 8 — Perfil somente leitura `VISUALIZADOR` para painel compartilhado
+**Status:** Implementado (2026-11-28)
+
+**Problema:** Computadores compartilhados na recepção precisavam exibir o mapa de quartos em tempo real sem risco de alterações acidentais e sem expor dados financeiros ou históricos detalhados.
+
+**Solução implementada:**
+- **Banco de Dados:** Migration Flyway `V7__adicionar_perfil_visualizador.sql` atualizando a constraint `usuarios_perfil_check` para aceitar `GERENTE`, `ATENDENTE` e `VISUALIZADOR` (e seed do usuário `visualizador`).
+- **Backend:**
+  - `PerfilUsuario` atualizado com `VISUALIZADOR`.
+  - `SecurityConfig`, `HospedagemController` e `UsuarioController` configurados para permitir apenas `GET /api/quartos` e `/api/auth/login` ao `VISUALIZADOR`, retornando `403 Forbidden` em todas as rotas de mutação (`POST`, `PUT`, `PATCH`, `DELETE`), histórico, reservas, relatórios e gestão de usuários.
+  - `QuartoService.listarMapa` omite valores financeiros (`diariaPadrao`, `valorTotal`, `valorAntecipado`, `valorPagoCheckin`, `saldoAReceber` e `registradoPor`) quando o usuário autenticado é `VISUALIZADOR`.
+  - `JwtService` gera token com expiração estendida de **7 dias** para o perfil `VISUALIZADOR`.
+  - Testes automatizados em `PousadaFluxoOperacionalERelatorioTest` validando `200 OK` com omissão financeira no mapa e `403 Forbidden` nas mutações/rotas restritas.
+- **Frontend:**
+  - `PerfilUsuario` e `AuthContext` atualizados com `isVisualizador`.
+  - `ModalMeuPerfil` atualizado com a opção `"VISUALIZADOR (Somente Leitura)"` na criação/edição de usuários.
+  - `MapaOperacionalPage`, `QuartoCard`, `TopBar` e `App`: ocultam todos os botões de ação, menus administrativos/financeiros e valores monetários para `VISUALIZADOR`, exibem banner *"Modo Visualização — Atualização automática ativa a cada 30 segundos"* e executam polling silencioso a cada 30 segundos (pausado quando a aba não está visível).
+
+**Critério de aceite:**
+- [x] `VISUALIZADOR` faz login e visualiza o mapa de quartos sem controles de edição/ação ou valores financeiros.
+- [x] Polling silencioso a cada 30 segundos mantendo o mapa atualizado.
+- [x] Chamadas de escrita e consultas restritas retornam `403 Forbidden` no backend.
+- [x] Testes de backend passando (`mvn test`) e build TypeScript limpo (`npm run build`).
+
+---
 
 ### ✅ Item 7 — Confirmação, motivo obrigatório e auditoria no cancelamento de reservas
 **Status:** Implementado (2026-11-23)

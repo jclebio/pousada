@@ -1,11 +1,13 @@
 package br.com.pousada.gestao;
 
+import br.com.pousada.gestao.domain.entity.EmpresaConveniada;
 import br.com.pousada.gestao.domain.entity.Hospedagem;
 import br.com.pousada.gestao.domain.entity.Quarto;
 import br.com.pousada.gestao.domain.entity.Usuario;
 import br.com.pousada.gestao.domain.enums.PerfilUsuario;
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
 import br.com.pousada.gestao.domain.enums.StatusQuarto;
+import br.com.pousada.gestao.repository.EmpresaConveniadaRepository;
 import br.com.pousada.gestao.repository.HistoricoOperacaoRepository;
 import br.com.pousada.gestao.repository.HospedagemRepository;
 import br.com.pousada.gestao.repository.QuartoRepository;
@@ -70,6 +72,9 @@ class PousadaFluxoOperacionalERelatorioTest {
     private HistoricoOperacaoRepository historicoRepository;
 
     @Autowired
+    private EmpresaConveniadaRepository empresaRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @MockitoSpyBean
@@ -85,6 +90,7 @@ class PousadaFluxoOperacionalERelatorioTest {
     void setUp() throws Exception {
         historicoRepository.deleteAll();
         hospedagemRepository.deleteAll();
+        empresaRepository.deleteAll();
         quartoRepository.deleteAll();
         usuarioRepository.deleteAll();
         clearInvocations(notificacaoWhatsAppService);
@@ -810,5 +816,219 @@ class PousadaFluxoOperacionalERelatorioTest {
                 h.getDetalhes().contains("Erro de lançamento") &&
                 h.getDetalhes().contains("Hóspede Auditado")
         );
+    }
+
+    // ─────────────────────────────────────────────────────────────────
+    //  Testes de permissões do perfil VISUALIZADOR
+    // ─────────────────────────────────────────────────────────────────
+
+    @Test
+    void visualizadorDeveConseguirListarQuartosESerBloqueadoEmMutacoes() throws Exception {
+        // Cria uma hospedagem ativa no quarto01 para testar omissão de valores financeiros
+        salvarHospedagem(quarto01, "Hóspede Visível", LocalDate.now(), 2,
+                null, StatusHospedagem.ATIVA,
+                new BigDecimal("400.00"), BigDecimal.ZERO, new BigDecimal("200.00"), BigDecimal.ZERO);
+        quarto01.setStatus(StatusQuarto.OCUPADO);
+        quartoRepository.save(quarto01);
+
+        // Gerente cria usuário VISUALIZADOR via endpoint
+        mockMvc.perform(post("/api/usuarios")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Painel TV\",\"login\":\"visualizador_test\",\"senha\":\"senha12345\",\"perfil\":\"VISUALIZADOR\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.perfil").value("VISUALIZADOR"));
+
+        String tokenVisualizador = login("visualizador_test", "senha12345");
+
+        // GET /api/quartos → 200 OK com valores financeiros omitidos
+        mockMvc.perform(get("/api/quartos")
+                        .header("Authorization", "Bearer " + tokenVisualizador))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].numero").value("01"))
+                .andExpect(jsonPath("$[0].status").value("OCUPADO"))
+                .andExpect(jsonPath("$[0].diariaPadrao").doesNotExist())
+                .andExpect(jsonPath("$[0].hospedagemAtual.nomeHospede").value("Hóspede Visível"))
+                .andExpect(jsonPath("$[0].hospedagemAtual.valorTotal").doesNotExist())
+                .andExpect(jsonPath("$[0].hospedagemAtual.saldoAReceber").doesNotExist());
+
+        // POST /api/hospedagens/checkin → 403 Forbidden
+        mockMvc.perform(post("/api/hospedagens/checkin")
+                        .header("Authorization", "Bearer " + tokenVisualizador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quartoId\":1,\"nomeHospede\":\"Teste\",\"quantidadePessoas\":1," +
+                                 "\"dataCheckin\":\"2026-12-01\",\"quantidadeDiarias\":2,\"valorPagoCheckin\":200}"))
+                .andExpect(status().isForbidden());
+
+        // POST /api/hospedagens/reserva → 403 Forbidden
+        mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenVisualizador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quartoId\":1,\"nomeHospede\":\"Teste\",\"quantidadePessoas\":1," +
+                                 "\"dataCheckin\":\"2026-12-01\",\"quantidadeDiarias\":2,\"valorTotal\":200}"))
+                .andExpect(status().isForbidden());
+
+        // PATCH /api/quartos/{id}/status → 403 Forbidden
+        mockMvc.perform(patch("/api/quartos/" + quarto01.getId() + "/status")
+                        .header("Authorization", "Bearer " + tokenVisualizador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"novoStatus\":\"EM_MANUTENCAO\",\"observacao\":\"Teste\"}"))
+                .andExpect(status().isForbidden());
+
+        // POST /api/quartos/{id}/checkout → 403 Forbidden
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenVisualizador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+
+        // GET /api/hospedagens (histórico financeiro) → 403 Forbidden
+        mockMvc.perform(get("/api/hospedagens")
+                        .header("Authorization", "Bearer " + tokenVisualizador))
+                .andExpect(status().isForbidden());
+
+        // GET /api/hospedagens/reservas → 403 Forbidden
+        mockMvc.perform(get("/api/hospedagens/reservas")
+                        .header("Authorization", "Bearer " + tokenVisualizador))
+                .andExpect(status().isForbidden());
+
+        // GET /api/relatorios/ocupacao → 403 Forbidden
+        mockMvc.perform(get("/api/relatorios/ocupacao")
+                        .header("Authorization", "Bearer " + tokenVisualizador))
+                .andExpect(status().isForbidden());
+
+        // GET /api/usuarios → 403 Forbidden
+        mockMvc.perform(get("/api/usuarios")
+                        .header("Authorization", "Bearer " + tokenVisualizador))
+                .andExpect(status().isForbidden());
+
+        // PUT /api/usuarios/meu-perfil → 403 Forbidden
+        mockMvc.perform(put("/api/usuarios/meu-perfil")
+                        .header("Authorization", "Bearer " + tokenVisualizador)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Hack\",\"senhaAtual\":\"senha12345\",\"novaSenha\":\"novaSenha9\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void deveRegistrarCafeDaManhaEFaturamentoParaEmpresaConveniadaComRelatorioEQuitacao() throws Exception {
+        EmpresaConveniada lima = new EmpresaConveniada();
+        lima.setNome("Lima Transportes");
+        lima.setAtivo(true);
+        lima = empresaRepository.save(lima);
+
+        EmpresaConveniada clc = new EmpresaConveniada();
+        clc.setNome("CLC");
+        clc.setAtivo(true);
+        empresaRepository.save(clc);
+
+        // 1. Atendente lista empresas ativas
+        mockMvc.perform(get("/api/empresas?apenasAtivas=true")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+
+        // 2. Atendente não pode cadastrar empresa (403); Gerente pode (201)
+        mockMvc.perform(post("/api/empresas")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Nova Empresa\"}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/empresas")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Transportadora Sul\",\"ativo\":true}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.nome").value("Transportadora Sul"));
+
+        // 3. Check-in com café da manhã incluso e faturado para Lima Transportes
+        LocalDate hoje = LocalDate.now();
+        String payloadCheckin = """
+                {
+                  "quartoId": %d,
+                  "nomeHospede": "João Motorista",
+                  "quantidadePessoas": 1,
+                  "dataCheckin": "%s",
+                  "quantidadeDiarias": 3,
+                  "valorPagoCheckin": 0.00,
+                  "valorTotal": 540.00,
+                  "cafeManhaIncluso": true,
+                  "faturadoEmpresa": true,
+                  "empresaId": %d
+                }
+                """.formatted(quarto01.getId(), hoje, lima.getId());
+
+        MvcResult resCheckin = mockMvc.perform(post("/api/hospedagens/checkin")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadCheckin))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cafeManhaIncluso").value(true))
+                .andExpect(jsonPath("$.faturadoEmpresa").value(true))
+                .andExpect(jsonPath("$.nomeEmpresa").value("Lima Transportes"))
+                .andExpect(jsonPath("$.statusPagamentoEmpresa").value("PENDENTE"))
+                .andExpect(jsonPath("$.totalRecebido").value(0))
+                .andReturn();
+
+        Long hospId = objectMapper.readTree(resCheckin.getResponse().getContentAsString()).get("id").asLong();
+
+        // 4. Mapa de quartos reflete café da manhã e empresa
+        mockMvc.perform(get("/api/quartos")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].hospedagemAtual.cafeManhaIncluso").value(true))
+                .andExpect(jsonPath("$[0].hospedagemAtual.faturadoEmpresa").value(true))
+                .andExpect(jsonPath("$[0].hospedagemAtual.nomeEmpresa").value("Lima Transportes"));
+
+        // 5. Check-out tentando cobrar valor no balcão deve falhar; check-out com 0 funciona
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 100.00}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 0.00}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusHospedagem").value("FINALIZADA"))
+                .andExpect(jsonPath("$.totalRecebido").value(0));
+
+        // 6. Relatório por empresa e período (antes da quitação)
+        mockMvc.perform(get("/api/relatorios/empresas")
+                        .param("empresaId", String.valueOf(lima.getId()))
+                        .param("dataInicio", hoje.minusDays(1).toString())
+                        .param("dataFim", hoje.plusDays(1).toString())
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.empresa.nome").value("Lima Transportes"))
+                .andExpect(jsonPath("$.totalHospedagens").value(1))
+                .andExpect(jsonPath("$.totalDiarias").value(3))
+                .andExpect(jsonPath("$.totalPendente").value(540.00))
+                .andExpect(jsonPath("$.totalPago").value(0))
+                .andExpect(jsonPath("$.valorTotalGeral").value(540.00))
+                .andExpect(jsonPath("$.itens[0].cafeManhaIncluso").value(true));
+
+        // 7. Quitar hospedagem da empresa e verificar histórico + relatório atualizado
+        mockMvc.perform(patch("/api/hospedagens/" + hospId + "/quitar-empresa")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusPagamentoEmpresa").value("PAGO"));
+
+        assertThat(historicoRepository.findAll()).anyMatch(h ->
+                "QUITACAO_EMPRESA".equals(h.getTipoOperacao()) &&
+                h.getDetalhes().contains("Lima Transportes")
+        );
+
+        mockMvc.perform(get("/api/relatorios/empresas")
+                        .param("empresaId", String.valueOf(lima.getId()))
+                        .param("dataInicio", hoje.minusDays(1).toString())
+                        .param("dataFim", hoje.plusDays(1).toString())
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPendente").value(0))
+                .andExpect(jsonPath("$.totalPago").value(540.00));
     }
 }

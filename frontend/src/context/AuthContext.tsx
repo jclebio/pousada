@@ -12,6 +12,7 @@ interface AuthContextValue {
   usuario: UsuarioResumo | null;
   carregandoSessao: boolean;
   isGerente: boolean;
+  isVisualizador: boolean;
   entrar: (login: string, senha: string) => Promise<void>;
   sair: () => void;
   atualizarUsuarioLocal: (novoUsuario: UsuarioResumo) => void;
@@ -74,6 +75,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         usuario,
         carregandoSessao,
         isGerente: usuario?.perfil === 'GERENTE',
+        isVisualizador: usuario?.perfil === 'VISUALIZADOR',
         entrar,
         sair,
         atualizarUsuarioLocal

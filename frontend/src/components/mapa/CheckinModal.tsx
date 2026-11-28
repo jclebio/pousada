@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarCheck2, Minus, Plus, X } from 'lucide-react';
-import type { CheckinPayload, HospedagemResumoMapa, QuartoMapa } from '../../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Building2, CalendarCheck2, Coffee, Minus, Plus, X } from 'lucide-react';
+import { api } from '../../api/client';
+import type { CheckinPayload, EmpresaConveniada, HospedagemResumoMapa, QuartoMapa } from '../../types';
 import {
   formatarDataBR,
   formatarMoeda,
@@ -49,8 +50,30 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({
     sugestaoTotal > 0 ? String(sugestaoTotal) : ''
   );
   const [observacaoQuarto, setObservacaoQuarto] = useState(quarto.observacaoAtual ?? '');
+  const [cafeManhaIncluso, setCafeManhaIncluso] = useState(Boolean(reservaPrevia?.cafeManhaIncluso));
+  const [faturadoEmpresa, setFaturadoEmpresa] = useState(Boolean(reservaPrevia?.faturadoEmpresa));
+  const [empresaId, setEmpresaId] = useState<number | ''>(reservaPrevia?.empresaId ?? '');
+  const [empresas, setEmpresas] = useState<EmpresaConveniada[]>([]);
+  const [erroEmpresas, setErroEmpresas] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .listarEmpresas(true)
+      .then((lista) => {
+        setEmpresas(lista);
+        setErroEmpresas(null);
+      })
+      .catch((err) => {
+        setEmpresas([]);
+        setErroEmpresas(
+          err instanceof Error
+            ? err.message
+            : 'Não foi possível carregar as empresas conveniadas.'
+        );
+      });
+  }, []);
 
   const dataSaidaPrevista = useMemo(
     () => somarDiasISO(dataCheckin, quantidadeDiarias),
@@ -85,6 +108,13 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({
       return;
     }
 
+    if (faturadoEmpresa && empresaId === '') {
+      setErro('Selecione a empresa conveniada para faturamento.');
+      return;
+    }
+
+    const valorTotalEmpresa = parseValorDecimal(valorTotalStr);
+
     const payload: CheckinPayload = {
       quartoId: quarto.id,
       reservaId: reservaPrevia?.id,
@@ -92,11 +122,17 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({
       quantidadePessoas,
       dataCheckin,
       quantidadeDiarias,
-      valorPagoCheckin: valorPagoNum,
-      observacaoQuarto: observacaoQuarto.trim() || undefined
+      valorPagoCheckin: faturadoEmpresa ? 0 : valorPagoNum,
+      observacaoQuarto: observacaoQuarto.trim() || undefined,
+      cafeManhaIncluso,
+      faturadoEmpresa,
+      empresaId: faturadoEmpresa && empresaId !== '' ? empresaId : null
     };
 
-    if (pagamentoParcial) {
+    if (faturadoEmpresa) {
+      payload.valorTotal = valorTotalEmpresa > 0 ? valorTotalEmpresa : valorPagoNum;
+      payload.valorAntecipado = 0;
+    } else if (pagamentoParcial) {
       payload.valorAntecipado = valorAntecipadoNum;
       payload.valorTotal = valorTotalEfetivo;
     }
@@ -228,77 +264,164 @@ export const CheckinModal: React.FC<CheckinModalProps> = ({
             </span>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-              Valor Pago no Check-in (R$) *
+          {/* Opções operacionais: Café da manhã + Empresa conveniada */}
+          <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <label className="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={cafeManhaIncluso}
+                onChange={(e) => setCafeManhaIncluso(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-amber-600"
+              />
+              <Coffee className="h-4 w-4 text-amber-600" />
+              <span>Café da manhã incluso</span>
             </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              inputMode="decimal"
-              required
-              value={valorPagoCheckinStr}
-              onChange={(e) => setValorPagoCheckinStr(e.target.value)}
-              placeholder="0,00"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base font-bold focus:border-emerald-600 focus:outline-none"
-            />
+
+            <label className="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={faturadoEmpresa}
+                onChange={(e) => {
+                  const marcado = e.target.checked;
+                  setFaturadoEmpresa(marcado);
+                  if (marcado && !valorTotalStr) {
+                    setValorTotalStr(valorPagoCheckinStr || '0');
+                  }
+                }}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              />
+              <Building2 className="h-4 w-4 text-indigo-600" />
+              <span>Faturado para empresa (pagamento posterior)</span>
+            </label>
+
+            {faturadoEmpresa && (
+              <div className="pt-1 space-y-2">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-indigo-800 mb-1">
+                    Empresa Conveniada *
+                  </label>
+                  <select
+                    required={faturadoEmpresa}
+                    value={empresaId}
+                    onChange={(e) => setEmpresaId(e.target.value ? Number(e.target.value) : '')}
+                    className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-600 focus:outline-none"
+                  >
+                    <option value="">Selecione a empresa...</option>
+                    {empresas.map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.nome}
+                      </option>
+                    ))}
+                  </select>
+                  {erroEmpresas && (
+                    <p className="mt-1 text-[11px] font-semibold text-rose-700">
+                      Erro ao buscar empresas: {erroEmpresas} (verifique se o backend foi reiniciado).
+                    </p>
+                  )}
+                  {!erroEmpresas && empresas.length === 0 && (
+                    <p className="mt-1 text-[11px] font-semibold text-amber-700">
+                      Nenhuma empresa ativa encontrada. Cadastre na aba &quot;Empresas&quot; ou reinicie o backend para aplicar a migration V8.
+                    </p>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold uppercase text-indigo-800 mb-1">
+                    Valor Total a Faturar (R$) *
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    required={faturadoEmpresa}
+                    value={valorTotalStr}
+                    onChange={(e) => setValorTotalStr(e.target.value)}
+                    placeholder="0,00"
+                    className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2.5 text-base font-bold focus:border-indigo-600 focus:outline-none"
+                  />
+                  <p className="mt-1 text-[11px] text-indigo-700 font-medium">
+                    Não será lançado no caixa imediato da recepção; ficará pendente para cobrança da empresa.
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
 
-          <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 select-none">
-            <input
-              type="checkbox"
-              checked={pagamentoParcial}
-              onChange={(e) => {
-                const marcado = e.target.checked;
-                setPagamentoParcial(marcado);
-                if (marcado && !valorTotalStr) {
-                  setValorTotalStr(valorPagoCheckinStr);
-                }
-              }}
-              className="h-4 w-4 rounded border-slate-300 text-emerald-600"
-            />
-            <span>Informar Valor Total ou Sinal Antecipado separadamente</span>
-          </label>
+          {!faturadoEmpresa && (
+            <>
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  Valor Pago no Check-in (R$) *
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  required
+                  value={valorPagoCheckinStr}
+                  onChange={(e) => setValorPagoCheckinStr(e.target.value)}
+                  placeholder="0,00"
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base font-bold focus:border-emerald-600 focus:outline-none"
+                />
+              </div>
 
-          {pagamentoParcial && (
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-slate-200">
-              <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                  Sinal Antecipado (R$)
-                </label>
+              <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 select-none">
                 <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={valorAntecipadoStr}
-                  onChange={(e) => setValorAntecipadoStr(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base"
+                  type="checkbox"
+                  checked={pagamentoParcial}
+                  onChange={(e) => {
+                    const marcado = e.target.checked;
+                    setPagamentoParcial(marcado);
+                    if (marcado && !valorTotalStr) {
+                      setValorTotalStr(valorPagoCheckinStr);
+                    }
+                  }}
+                  className="h-4 w-4 rounded border-slate-300 text-emerald-600"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
-                  Valor Total (R$)
-                </label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  required={pagamentoParcial}
-                  value={valorTotalStr}
-                  onChange={(e) => setValorTotalStr(e.target.value)}
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
-                />
-              </div>
-              <div className="col-span-2 flex justify-between text-xs pt-1">
-                <span className="text-slate-600">Saldo a receber no check-out:</span>
-                <strong className={saldoRestante > 0 ? 'text-amber-700' : 'text-emerald-700'}>
-                  {formatarMoeda(saldoRestante)}
-                </strong>
-              </div>
-            </div>
+                <span>Informar Valor Total ou Sinal Antecipado separadamente</span>
+              </label>
+
+              {pagamentoParcial && (
+                <div className="grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 border border-slate-200">
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                      Sinal Antecipado (R$)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      value={valorAntecipadoStr}
+                      onChange={(e) => setValorAntecipadoStr(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold uppercase text-slate-600 mb-1">
+                      Valor Total (R$)
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      inputMode="decimal"
+                      required={pagamentoParcial}
+                      value={valorTotalStr}
+                      onChange={(e) => setValorTotalStr(e.target.value)}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-base font-bold"
+                    />
+                  </div>
+                  <div className="col-span-2 flex justify-between text-xs pt-1">
+                    <span className="text-slate-600">Saldo a receber no check-out:</span>
+                    <strong className={saldoRestante > 0 ? 'text-amber-700' : 'text-emerald-700'}>
+                      {formatarMoeda(saldoRestante)}
+                    </strong>
+                  </div>
+                </div>
+              )}
+            </>
           )}
 
           <div>

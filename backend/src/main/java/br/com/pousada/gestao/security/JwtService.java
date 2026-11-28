@@ -1,5 +1,6 @@
 package br.com.pousada.gestao.security;
 
+import br.com.pousada.gestao.domain.enums.PerfilUsuario;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -36,7 +37,11 @@ public class JwtService {
 
     public String gerarToken(UsuarioPrincipal usuario) {
         Instant agora = Instant.now();
-        Instant expiracao = agora.plus(expirationHours, ChronoUnit.HOURS);
+        // VISUALIZADOR recebe token válido por 7 dias (painel compartilhado sem relogin)
+        long horasExpiracao = usuario.getPerfil() == PerfilUsuario.VISUALIZADOR
+                ? 7 * 24
+                : expirationHours;
+        Instant expiracao = agora.plus(horasExpiracao, ChronoUnit.HOURS);
 
         return Jwts.builder()
                 .subject(usuario.getLogin())

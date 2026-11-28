@@ -1,4 +1,4 @@
-export type PerfilUsuario = 'GERENTE' | 'ATENDENTE';
+export type PerfilUsuario = 'GERENTE' | 'ATENDENTE' | 'VISUALIZADOR';
 
 export type StatusQuarto =
   | 'DISPONIVEL'
@@ -14,6 +14,23 @@ export type StatusHospedagem =
   | 'ESTORNADA'
   | 'RESERVADA'
   | 'CANCELADA';
+
+export type StatusPagamentoEmpresa = 'NAO_APLICAVEL' | 'PENDENTE' | 'PAGO';
+
+export interface EmpresaConveniada {
+  id: number;
+  nome: string;
+  cnpj?: string | null;
+  contato?: string | null;
+  ativo: boolean;
+}
+
+export interface EmpresaConveniadaPayload {
+  nome: string;
+  cnpj?: string | null;
+  contato?: string | null;
+  ativo?: boolean;
+}
 
 export interface UsuarioResumo {
   id: number;
@@ -69,6 +86,11 @@ export interface HospedagemResumoMapa {
   valorPagoCheckin: number;
   saldoAReceber: number;
   registradoPor: string | null;
+  cafeManhaIncluso?: boolean;
+  faturadoEmpresa?: boolean;
+  empresaId?: number | null;
+  nomeEmpresa?: string | null;
+  statusPagamentoEmpresa?: StatusPagamentoEmpresa | null;
 }
 
 export interface ReservaItem {
@@ -90,6 +112,12 @@ export interface ReservaItem {
   saldoAReceber: number;
   registradoPor: string | null;
   mensagemWhatsapp?: string | null;
+  cafeManhaIncluso?: boolean;
+  faturadoEmpresa?: boolean;
+  empresaId?: number | null;
+  nomeEmpresa?: string | null;
+  statusPagamentoEmpresa?: StatusPagamentoEmpresa | null;
+  dataQuitacaoEmpresa?: string | null;
 }
 
 export type HospedagemResponse = ReservaItem;
@@ -139,6 +167,9 @@ export interface CheckinPayload {
   valorAntecipado?: number;
   valorTotal?: number;
   observacaoQuarto?: string;
+  cafeManhaIncluso?: boolean;
+  faturadoEmpresa?: boolean;
+  empresaId?: number | null;
 }
 
 export interface ReservaPayload {
@@ -150,6 +181,9 @@ export interface ReservaPayload {
   valorTotal: number;
   valorAntecipado?: number;
   observacaoQuarto?: string;
+  cafeManhaIncluso?: boolean;
+  faturadoEmpresa?: boolean;
+  empresaId?: number | null;
 }
 
 export interface RenovarDiariaPayload {
@@ -165,6 +199,36 @@ export interface EditarHospedagemPayload {
   valorTotal: number;
   valorPagoCheckin?: number;
   motivo: string;
+  cafeManhaIncluso?: boolean;
+  faturadoEmpresa?: boolean;
+  empresaId?: number | null;
+}
+
+export interface ItemRelatorioEmpresa {
+  hospedagemId: number;
+  numeroQuarto: string;
+  nomeHospede: string;
+  dataCheckin: string;
+  dataCheckoutPrevista: string;
+  dataCheckoutReal: string | null;
+  quantidadeDiarias: number;
+  cafeManhaIncluso: boolean;
+  valorTotal: number;
+  statusHospedagem: StatusHospedagem;
+  statusPagamentoEmpresa: StatusPagamentoEmpresa;
+  dataQuitacaoEmpresa: string | null;
+}
+
+export interface RelatorioEmpresa {
+  empresa: EmpresaConveniada;
+  dataInicio: string;
+  dataFim: string;
+  totalHospedagens: number;
+  totalDiarias: number;
+  totalPendente: number;
+  totalPago: number;
+  valorTotalGeral: number;
+  itens: ItemRelatorioEmpresa[];
 }
 
 export interface DesempenhoQuarto {

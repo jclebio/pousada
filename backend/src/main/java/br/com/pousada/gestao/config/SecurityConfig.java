@@ -55,7 +55,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/auth/login").permitAll()
+                        // VISUALIZADOR só pode acessar GET /api/quartos
+                        .requestMatchers(HttpMethod.GET, "/api/quartos").hasAnyRole("GERENTE", "ATENDENTE", "VISUALIZADOR")
+                        // Relatório de cobrança de empresas acessível por GERENTE e ATENDENTE
+                        .requestMatchers(HttpMethod.GET, "/api/relatorios/empresas").hasAnyRole("GERENTE", "ATENDENTE")
+                        // Bloqueia explicitamente tudo mais para VISUALIZADOR
                         .requestMatchers("/api/relatorios/**", "/api/auditoria/**").hasRole("GERENTE")
+                        .requestMatchers(HttpMethod.POST, "/api/**").hasAnyRole("GERENTE", "ATENDENTE")
+                        .requestMatchers(HttpMethod.PUT, "/api/**").hasAnyRole("GERENTE", "ATENDENTE")
+                        .requestMatchers(HttpMethod.PATCH, "/api/**").hasAnyRole("GERENTE", "ATENDENTE")
+                        .requestMatchers(HttpMethod.DELETE, "/api/**").hasAnyRole("GERENTE", "ATENDENTE")
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().permitAll()
                 )

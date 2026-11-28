@@ -35,6 +35,12 @@ public record ReservaRequest(
         @DecimalMin(value = "0.00", message = "O sinal antecipado não pode ser negativo.")
         BigDecimal valorAntecipado,
 
-        String observacaoQuarto
+        String observacaoQuarto,
+
+        Boolean cafeManhaIncluso,
+
+        Boolean faturadoEmpresa,
+
+        Long empresaId
 ) {
 }

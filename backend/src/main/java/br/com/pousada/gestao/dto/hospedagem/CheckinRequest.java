@@ -39,6 +39,12 @@ public record CheckinRequest(
         @DecimalMin(value = "0.00", message = "O valor total não pode ser negativo.")
         BigDecimal valorTotal,
 
-        String observacaoQuarto
+        String observacaoQuarto,
+
+        Boolean cafeManhaIncluso,
+
+        Boolean faturadoEmpresa,
+
+        Long empresaId
 ) {
 }

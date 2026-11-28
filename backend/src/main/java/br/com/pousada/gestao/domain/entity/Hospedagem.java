@@ -1,6 +1,7 @@
 package br.com.pousada.gestao.domain.entity;
 
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
+import br.com.pousada.gestao.domain.enums.StatusPagamentoEmpresa;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -78,6 +79,23 @@ public class Hospedagem {
     @Column(name = "motivo_cancelamento", length = 500)
     private String motivoCancelamento;
 
+    @Column(name = "cafe_manha_incluso", nullable = false)
+    private Boolean cafeManhaIncluso = false;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "empresa_id")
+    private EmpresaConveniada empresa;
+
+    @Column(name = "faturado_empresa", nullable = false)
+    private Boolean faturadoEmpresa = false;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status_pagamento_empresa", nullable = false, length = 20)
+    private StatusPagamentoEmpresa statusPagamentoEmpresa = StatusPagamentoEmpresa.NAO_APLICAVEL;
+
+    @Column(name = "data_quitacao_empresa")
+    private LocalDateTime dataQuitacaoEmpresa;
+
     @Column(name = "criado_em", nullable = false)
     private LocalDateTime criadoEm;
 
@@ -94,6 +112,15 @@ public class Hospedagem {
         }
         if (valorPagoCheckout == null) {
             valorPagoCheckout = BigDecimal.ZERO;
+        }
+        if (cafeManhaIncluso == null) {
+            cafeManhaIncluso = false;
+        }
+        if (faturadoEmpresa == null) {
+            faturadoEmpresa = false;
+        }
+        if (statusPagamentoEmpresa == null) {
+            statusPagamentoEmpresa = StatusPagamentoEmpresa.NAO_APLICAVEL;
         }
         if (dataCheckin != null && quantidadeDiarias != null) {
             dataCheckoutPrevista = dataCheckin.plusDays(quantidadeDiarias);
@@ -256,6 +283,46 @@ public class Hospedagem {
 
     public void setMotivoCancelamento(String motivoCancelamento) {
         this.motivoCancelamento = motivoCancelamento;
+    }
+
+    public Boolean getCafeManhaIncluso() {
+        return cafeManhaIncluso;
+    }
+
+    public void setCafeManhaIncluso(Boolean cafeManhaIncluso) {
+        this.cafeManhaIncluso = cafeManhaIncluso;
+    }
+
+    public EmpresaConveniada getEmpresa() {
+        return empresa;
+    }
+
+    public void setEmpresa(EmpresaConveniada empresa) {
+        this.empresa = empresa;
+    }
+
+    public Boolean getFaturadoEmpresa() {
+        return faturadoEmpresa;
+    }
+
+    public void setFaturadoEmpresa(Boolean faturadoEmpresa) {
+        this.faturadoEmpresa = faturadoEmpresa;
+    }
+
+    public StatusPagamentoEmpresa getStatusPagamentoEmpresa() {
+        return statusPagamentoEmpresa;
+    }
+
+    public void setStatusPagamentoEmpresa(StatusPagamentoEmpresa statusPagamentoEmpresa) {
+        this.statusPagamentoEmpresa = statusPagamentoEmpresa;
+    }
+
+    public LocalDateTime getDataQuitacaoEmpresa() {
+        return dataQuitacaoEmpresa;
+    }
+
+    public void setDataQuitacaoEmpresa(LocalDateTime dataQuitacaoEmpresa) {
+        this.dataQuitacaoEmpresa = dataQuitacaoEmpresa;
     }
 
     public LocalDateTime getCriadoEm() {

@@ -1,11 +1,13 @@
 package br.com.pousada.gestao.service;
 
+import br.com.pousada.gestao.domain.entity.EmpresaConveniada;
 import br.com.pousada.gestao.domain.entity.HistoricoOperacao;
 import br.com.pousada.gestao.domain.entity.Hospedagem;
 import br.com.pousada.gestao.domain.entity.Quarto;
 import br.com.pousada.gestao.domain.entity.Usuario;
 import br.com.pousada.gestao.domain.enums.PerfilUsuario;
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
+import br.com.pousada.gestao.domain.enums.StatusPagamentoEmpresa;
 import br.com.pousada.gestao.domain.enums.StatusQuarto;
 import br.com.pousada.gestao.dto.hospedagem.CheckinRequest;
 import br.com.pousada.gestao.dto.hospedagem.CheckoutRequest;
@@ -16,6 +18,7 @@ import br.com.pousada.gestao.dto.hospedagem.RenovarHospedagemRequest;
 import br.com.pousada.gestao.dto.hospedagem.ReservaRequest;
 import br.com.pousada.gestao.exception.RecursoNaoEncontradoException;
 import br.com.pousada.gestao.exception.RegraNegocioException;
+import br.com.pousada.gestao.repository.EmpresaConveniadaRepository;
 import br.com.pousada.gestao.repository.HistoricoOperacaoRepository;
 import br.com.pousada.gestao.repository.HospedagemRepository;
 import br.com.pousada.gestao.repository.QuartoRepository;
@@ -51,17 +54,20 @@ public class HospedagemService {
     private final QuartoRepository quartoRepository;
     private final UsuarioRepository usuarioRepository;
     private final HistoricoOperacaoRepository historicoRepository;
+    private final EmpresaConveniadaRepository empresaRepository;
     private final NotificacaoWhatsAppService notificacaoWhatsAppService;
 
     public HospedagemService(HospedagemRepository hospedagemRepository,
                              QuartoRepository quartoRepository,
                              UsuarioRepository usuarioRepository,
                              HistoricoOperacaoRepository historicoRepository,
+                             EmpresaConveniadaRepository empresaRepository,
                              NotificacaoWhatsAppService notificacaoWhatsAppService) {
         this.hospedagemRepository = hospedagemRepository;
         this.quartoRepository = quartoRepository;
         this.usuarioRepository = usuarioRepository;
         this.historicoRepository = historicoRepository;
+        this.empresaRepository = empresaRepository;
         this.notificacaoWhatsAppService = notificacaoWhatsAppService;
     }
 
@@ -109,19 +115,41 @@ public class HospedagemService {
         Usuario usuario = usuarioRepository.findById(usuarioLogado.getId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
-        BigDecimal valorAntecipado = request.valorAntecipado() != null
-                ? request.valorAntecipado()
-                : (hospedagem.getId() != null && hospedagem.getValorAntecipado() != null
-                ? hospedagem.getValorAntecipado()
-                : BigDecimal.ZERO);
-        BigDecimal valorPagoCheckin = request.valorPagoCheckin();
-        BigDecimal somaPagoEntrada = valorAntecipado.add(valorPagoCheckin);
+        boolean cafeIncluso = request.cafeManhaIncluso() != null
+                ? request.cafeManhaIncluso()
+                : Boolean.TRUE.equals(hospedagem.getCafeManhaIncluso());
 
-        // Regra: valorTotal = valorPagoCheckin quando não informado separadamente (somado a eventual sinal antecipado)
-        BigDecimal valorTotal = request.valorTotal() != null ? request.valorTotal() : somaPagoEntrada;
+        boolean faturadoEmpresa = request.faturadoEmpresa() != null
+                ? request.faturadoEmpresa()
+                : Boolean.TRUE.equals(hospedagem.getFaturadoEmpresa());
+        Long empresaId = request.empresaId() != null
+                ? request.empresaId()
+                : (hospedagem.getEmpresa() != null ? hospedagem.getEmpresa().getId() : null);
 
-        if (somaPagoEntrada.compareTo(valorTotal) > 0) {
-            throw new RegraNegocioException("A soma do sinal antecipado e do valor pago no check-in não pode superar o valor total.");
+        BigDecimal valorAntecipado;
+        BigDecimal valorPagoCheckin;
+        BigDecimal valorTotal;
+
+        if (faturadoEmpresa) {
+            // Faturado para empresa: não entra no caixa imediato da recepção
+            valorAntecipado = BigDecimal.ZERO;
+            valorPagoCheckin = BigDecimal.ZERO;
+            valorTotal = request.valorTotal() != null ? request.valorTotal() : BigDecimal.ZERO;
+        } else {
+            valorAntecipado = request.valorAntecipado() != null
+                    ? request.valorAntecipado()
+                    : (hospedagem.getId() != null && hospedagem.getValorAntecipado() != null
+                    ? hospedagem.getValorAntecipado()
+                    : BigDecimal.ZERO);
+            valorPagoCheckin = request.valorPagoCheckin();
+            BigDecimal somaPagoEntrada = valorAntecipado.add(valorPagoCheckin);
+
+            // Regra: valorTotal = valorPagoCheckin quando não informado separadamente (somado a eventual sinal antecipado)
+            valorTotal = request.valorTotal() != null ? request.valorTotal() : somaPagoEntrada;
+
+            if (somaPagoEntrada.compareTo(valorTotal) > 0) {
+                throw new RegraNegocioException("A soma do sinal antecipado e do valor pago no check-in não pode superar o valor total.");
+            }
         }
 
         hospedagem.setQuarto(quarto);
@@ -136,6 +164,8 @@ public class HospedagemService {
         hospedagem.setValorPagoCheckin(valorPagoCheckin);
         hospedagem.setValorPagoCheckout(BigDecimal.ZERO);
         hospedagem.setValorTotal(valorTotal);
+        hospedagem.setCafeManhaIncluso(cafeIncluso);
+        aplicarEmpresaConveniada(hospedagem, faturadoEmpresa, empresaId);
 
         Hospedagem salva = hospedagemRepository.save(hospedagem);
 
@@ -193,7 +223,10 @@ public class HospedagemService {
         Usuario usuario = usuarioRepository.findById(usuarioLogado.getId())
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
-        BigDecimal valorAntecipado = request.valorAntecipado() != null ? request.valorAntecipado() : BigDecimal.ZERO;
+        boolean faturadoEmpresa = Boolean.TRUE.equals(request.faturadoEmpresa());
+        BigDecimal valorAntecipado = faturadoEmpresa
+                ? BigDecimal.ZERO
+                : (request.valorAntecipado() != null ? request.valorAntecipado() : BigDecimal.ZERO);
         if (valorAntecipado.compareTo(request.valorTotal()) > 0) {
             throw new RegraNegocioException("O sinal antecipado não pode superar o valor total da reserva.");
         }
@@ -211,6 +244,8 @@ public class HospedagemService {
         reserva.setValorAntecipado(valorAntecipado);
         reserva.setValorPagoCheckin(BigDecimal.ZERO);
         reserva.setValorPagoCheckout(BigDecimal.ZERO);
+        reserva.setCafeManhaIncluso(Boolean.TRUE.equals(request.cafeManhaIncluso()));
+        aplicarEmpresaConveniada(reserva, faturadoEmpresa, request.empresaId());
 
         Hospedagem salva = hospedagemRepository.save(reserva);
 
@@ -333,6 +368,7 @@ public class HospedagemService {
             if (Long.class != query.getResultType() && long.class != query.getResultType()) {
                 root.fetch("quarto", JoinType.LEFT);
                 root.fetch("usuarioRegistro", JoinType.LEFT);
+                root.fetch("empresa", JoinType.LEFT);
             }
 
             if (statuses != null && !statuses.isEmpty()) {
@@ -425,7 +461,12 @@ public class HospedagemService {
                 ? request.valorPagoCheckout()
                 : BigDecimal.ZERO;
 
-        if (pagoCheckout.compareTo(hospedagem.getSaldoAReceber()) > 0) {
+        if (Boolean.TRUE.equals(hospedagem.getFaturadoEmpresa())) {
+            if (pagoCheckout.compareTo(BigDecimal.ZERO) > 0) {
+                throw new RegraNegocioException("Hospedagem faturada para empresa não deve ser cobrada no check-out da recepção.");
+            }
+            pagoCheckout = BigDecimal.ZERO;
+        } else if (pagoCheckout.compareTo(hospedagem.getSaldoAReceber()) > 0) {
             throw new RegraNegocioException("O valor pago no check-out não pode exceder o saldo a receber.");
         }
 
@@ -583,7 +624,18 @@ public class HospedagemService {
         hospedagem.setNomeHospede(request.nomeHospede().trim());
         hospedagem.setQuantidadePessoas(request.quantidadePessoas());
         hospedagem.setValorTotal(request.valorTotal());
-        if (request.valorPagoCheckin() != null) {
+        if (request.cafeManhaIncluso() != null) {
+            hospedagem.setCafeManhaIncluso(request.cafeManhaIncluso());
+        }
+        if (request.faturadoEmpresa() != null) {
+            aplicarEmpresaConveniada(hospedagem, request.faturadoEmpresa(), request.empresaId());
+            if (Boolean.TRUE.equals(request.faturadoEmpresa())) {
+                hospedagem.setValorAntecipado(BigDecimal.ZERO);
+                hospedagem.setValorPagoCheckin(BigDecimal.ZERO);
+            } else if (request.valorPagoCheckin() != null) {
+                hospedagem.setValorPagoCheckin(request.valorPagoCheckin());
+            }
+        } else if (request.valorPagoCheckin() != null && !Boolean.TRUE.equals(hospedagem.getFaturadoEmpresa())) {
             hospedagem.setValorPagoCheckin(request.valorPagoCheckin());
         }
 
@@ -654,8 +706,91 @@ public class HospedagemService {
                 h.getTotalRecebido(),
                 h.getSaldoAReceber(),
                 h.getUsuarioRegistro() != null ? h.getUsuarioRegistro().getNome() : null,
-                mensagemWhatsapp
+                mensagemWhatsapp,
+                Boolean.TRUE.equals(h.getCafeManhaIncluso()),
+                Boolean.TRUE.equals(h.getFaturadoEmpresa()),
+                h.getEmpresa() != null ? h.getEmpresa().getId() : null,
+                h.getEmpresa() != null ? h.getEmpresa().getNome() : null,
+                h.getStatusPagamentoEmpresa(),
+                h.getDataQuitacaoEmpresa()
         );
+    }
+
+    @Transactional
+    public HospedagemResponse quitarEmpresa(Long hospedagemId, UsuarioPrincipal usuarioLogado) {
+        Hospedagem hospedagem = hospedagemRepository.findById(hospedagemId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Hospedagem não encontrada."));
+        Usuario usuario = usuarioRepository.findById(usuarioLogado.getId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+
+        Hospedagem salva = executarQuitacaoEmpresa(hospedagem, usuario);
+        return toResponse(salva);
+    }
+
+    @Transactional
+    public List<HospedagemResponse> quitarEmpresaEmLote(List<Long> hospedagemIds, UsuarioPrincipal usuarioLogado) {
+        Usuario usuario = usuarioRepository.findById(usuarioLogado.getId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+
+        List<HospedagemResponse> respostas = new ArrayList<>();
+        for (Long id : hospedagemIds) {
+            Hospedagem hospedagem = hospedagemRepository.findById(id)
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Hospedagem não encontrada (ID " + id + ")."));
+            if (Boolean.TRUE.equals(hospedagem.getFaturadoEmpresa())
+                    && hospedagem.getStatusPagamentoEmpresa() == StatusPagamentoEmpresa.PENDENTE) {
+                respostas.add(toResponse(executarQuitacaoEmpresa(hospedagem, usuario)));
+            }
+        }
+        return respostas;
+    }
+
+    private Hospedagem executarQuitacaoEmpresa(Hospedagem hospedagem, Usuario usuario) {
+        if (!Boolean.TRUE.equals(hospedagem.getFaturadoEmpresa()) || hospedagem.getEmpresa() == null) {
+            throw new RegraNegocioException("Esta hospedagem não está vinculada a faturamento para empresa.");
+        }
+        if (hospedagem.getStatusPagamentoEmpresa() == StatusPagamentoEmpresa.PAGO) {
+            throw new RegraNegocioException("Esta hospedagem já foi quitada pela empresa.");
+        }
+
+        hospedagem.setStatusPagamentoEmpresa(StatusPagamentoEmpresa.PAGO);
+        hospedagem.setDataQuitacaoEmpresa(LocalDateTime.now());
+        Hospedagem salva = hospedagemRepository.save(hospedagem);
+
+        Quarto quarto = salva.getQuarto();
+        String detalhes = String.format("Quitação de faturamento da empresa %s para %s (Quarto %s, R$ %.2f) por %s.",
+                salva.getEmpresa().getNome(), salva.getNomeHospede(), quarto.getNumero(),
+                salva.getValorTotal(), usuario.getNome());
+        registrarHistorico(quarto, salva, usuario, "QUITACAO_EMPRESA", quarto.getStatus(), quarto.getStatus(), detalhes);
+
+        return salva;
+    }
+
+    private void aplicarEmpresaConveniada(Hospedagem hospedagem, boolean faturadoEmpresa, Long empresaId) {
+        if (!faturadoEmpresa) {
+            hospedagem.setFaturadoEmpresa(false);
+            hospedagem.setEmpresa(null);
+            hospedagem.setStatusPagamentoEmpresa(StatusPagamentoEmpresa.NAO_APLICAVEL);
+            hospedagem.setDataQuitacaoEmpresa(null);
+            return;
+        }
+
+        if (empresaId == null) {
+            throw new RegraNegocioException("Selecione a empresa conveniada para faturamento posterior.");
+        }
+
+        EmpresaConveniada empresa = empresaRepository.findById(empresaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Empresa conveniada não encontrada."));
+
+        if (!Boolean.TRUE.equals(empresa.getAtivo())) {
+            throw new RegraNegocioException("A empresa '" + empresa.getNome() + "' está inativa e não aceita novos faturamentos.");
+        }
+
+        hospedagem.setFaturadoEmpresa(true);
+        hospedagem.setEmpresa(empresa);
+        if (hospedagem.getStatusPagamentoEmpresa() == null
+                || hospedagem.getStatusPagamentoEmpresa() == StatusPagamentoEmpresa.NAO_APLICAVEL) {
+            hospedagem.setStatusPagamentoEmpresa(StatusPagamentoEmpresa.PENDENTE);
+        }
     }
 
     private void registrarHistorico(Quarto quarto,

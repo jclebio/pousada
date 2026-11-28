@@ -80,6 +80,8 @@ public class QuartoService {
             }
         }
 
+        boolean somenteVisualizacao = usuarioLogado.getPerfil() == PerfilUsuario.VISUALIZADOR;
+
         return quartos.stream()
                 .map(q -> {
                     Hospedagem ativa = ativaPorQuarto.get(q.getId());
@@ -130,7 +132,7 @@ public class QuartoService {
                         }
                     }
 
-                    return toMapaDTO(q, hospedagemAtual, proximaReserva);
+                    return toMapaDTO(q, hospedagemAtual, proximaReserva, null, somenteVisualizacao);
                 })
                 .toList();
     }
@@ -274,24 +276,28 @@ public class QuartoService {
     }
 
     public QuartoMapaDTO toMapaDTO(Quarto q, Hospedagem hAtual, Hospedagem hProx, String msgWhatsApp) {
+        return toMapaDTO(q, hAtual, hProx, msgWhatsApp, false);
+    }
+
+    public QuartoMapaDTO toMapaDTO(Quarto q, Hospedagem hAtual, Hospedagem hProx, String msgWhatsApp, boolean somenteVisualizacao) {
         return new QuartoMapaDTO(
                 q.getId(),
                 q.getNumero(),
                 q.getDescricao(),
                 q.getCapacidadeMaxima(),
-                q.getDiariaPadrao(),
+                somenteVisualizacao ? null : q.getDiariaPadrao(),
                 q.getStatus(),
                 q.getObservacaoAtual(),
                 q.getAtivo(),
                 q.getDataCriacao(),
                 q.getAtualizadoEm(),
-                toResumo(hAtual),
-                toResumo(hProx),
+                toResumo(hAtual, somenteVisualizacao),
+                toResumo(hProx, somenteVisualizacao),
                 msgWhatsApp
         );
     }
 
-    private HospedagemResumoMapaDTO toResumo(Hospedagem h) {
+    private HospedagemResumoMapaDTO toResumo(Hospedagem h, boolean somenteVisualizacao) {
         if (h == null) return null;
         return new HospedagemResumoMapaDTO(
                 h.getId(),
@@ -301,11 +307,16 @@ public class QuartoService {
                 h.getQuantidadeDiarias(),
                 h.getDataCheckoutPrevista(),
                 h.getStatusHospedagem(),
-                h.getValorTotal(),
-                h.getValorAntecipado(),
-                h.getValorPagoCheckin(),
-                h.getSaldoAReceber(),
-                h.getUsuarioRegistro() != null ? h.getUsuarioRegistro().getNome() : null
+                somenteVisualizacao ? null : h.getValorTotal(),
+                somenteVisualizacao ? null : h.getValorAntecipado(),
+                somenteVisualizacao ? null : h.getValorPagoCheckin(),
+                somenteVisualizacao ? null : h.getSaldoAReceber(),
+                somenteVisualizacao ? null : (h.getUsuarioRegistro() != null ? h.getUsuarioRegistro().getNome() : null),
+                Boolean.TRUE.equals(h.getCafeManhaIncluso()),
+                somenteVisualizacao ? null : Boolean.TRUE.equals(h.getFaturadoEmpresa()),
+                somenteVisualizacao ? null : (h.getEmpresa() != null ? h.getEmpresa().getId() : null),
+                somenteVisualizacao ? null : (h.getEmpresa() != null ? h.getEmpresa().getNome() : null),
+                somenteVisualizacao ? null : h.getStatusPagamentoEmpresa()
         );
     }
 

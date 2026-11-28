@@ -17,7 +17,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   onAbrirMensagemWhatsapp,
   onAbrirMeuPerfil
 }) => {
-  const { usuario, isGerente, sair } = useAuth();
+  const { usuario, isGerente, isVisualizador, sair } = useAuth();
 
   return (
     <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
@@ -30,23 +30,30 @@ export const TopBar: React.FC<TopBarProps> = ({
             <h1 className="text-base font-bold leading-tight tracking-tight">Pousada Gestão</h1>
             <button
               type="button"
-              onClick={() => onAbrirMeuPerfil?.('perfil')}
-              title="Meu Perfil / Alterar Senha"
-              className="flex items-center gap-1.5 text-xs text-slate-300 hover:text-white transition active:scale-95 group text-left"
+              onClick={() => {
+                if (!isVisualizador) onAbrirMeuPerfil?.('perfil');
+              }}
+              disabled={isVisualizador}
+              title={isVisualizador ? 'Modo Visualização' : 'Meu Perfil / Alterar Senha'}
+              className={`flex items-center gap-1.5 text-xs text-slate-300 text-left ${
+                isVisualizador ? 'cursor-default' : 'hover:text-white transition active:scale-95 group'
+              }`}
             >
               {isGerente ? (
                 <ShieldCheck className="h-3.5 w-3.5 text-amber-400 group-hover:scale-110 transition" />
               ) : (
                 <User className="h-3.5 w-3.5 text-emerald-400 group-hover:scale-110 transition" />
               )}
-              <span className="max-w-[130px] truncate underline decoration-slate-600 underline-offset-2 group-hover:decoration-white">
+              <span className={`max-w-[130px] truncate ${isVisualizador ? '' : 'underline decoration-slate-600 underline-offset-2 group-hover:decoration-white'}`}>
                 {usuario?.nome}
               </span>
               <span
                 className={`rounded px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
                   isGerente
                     ? 'bg-amber-500/20 text-amber-300'
-                    : 'bg-slate-700 text-slate-200'
+                    : isVisualizador
+                      ? 'bg-sky-500/20 text-sky-300'
+                      : 'bg-slate-700 text-slate-200'
                 }`}
               >
                 {usuario?.perfil}
@@ -56,7 +63,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
 
         <div className="flex items-center gap-2">
-          {onAbrirMeuPerfil && (
+          {!isVisualizador && onAbrirMeuPerfil && (
             <button
               type="button"
               onClick={() => onAbrirMeuPerfil(isGerente ? 'usuarios' : 'perfil')}

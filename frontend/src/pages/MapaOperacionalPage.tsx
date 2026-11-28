@@ -37,7 +37,7 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
   onMudarEstadoCarregamento,
   onNotificarMensagemWhatsapp
 }) => {
-  const { isGerente } = useAuth();
+  const { isGerente, isVisualizador } = useAuth();
   const [quartos, setQuartos] = useState<QuartoMapa[]>([]);
   const [reservas, setReservas] = useState<ReservaItem[]>([]);
   const [filtro, setFiltro] = useState<FiltroStatusMapa>('TODOS');
@@ -71,36 +71,40 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     }, 3000);
   };
 
-  const carregarDados = useCallback(async () => {
+  const carregarDados = useCallback(async (silencioso = false) => {
     try {
-      onMudarEstadoCarregamento(true);
+      if (!silencioso) onMudarEstadoCarregamento(true);
       const [lista, listaReservas] = await Promise.all([
         api.listarQuartos(isGerente && mostrarInativos),
-        api.listarReservas()
+        isVisualizador ? Promise.resolve([] as ReservaItem[]) : api.listarReservas()
       ]);
       setQuartos(lista);
       setReservas(listaReservas);
       setErroBanner(null);
     } catch (err) {
-      setErroBanner(err instanceof Error ? err.message : 'Erro ao carregar dados do mapa.');
+      if (!silencioso) {
+        setErroBanner(err instanceof Error ? err.message : 'Erro ao carregar dados do mapa.');
+      }
     } finally {
-      onMudarEstadoCarregamento(false);
+      if (!silencioso) onMudarEstadoCarregamento(false);
     }
-  }, [isGerente, mostrarInativos, onMudarEstadoCarregamento]);
+  }, [isGerente, isVisualizador, mostrarInativos, onMudarEstadoCarregamento]);
 
   useEffect(() => {
     void carregarDados();
   }, [carregarDados, sinalAtualizacao]);
 
   // Atualização em tempo real (polling leve quando visível)
+  // VISUALIZADOR: polling silencioso a cada 30s; demais perfis: 10s
   useEffect(() => {
+    const intervaloMs = isVisualizador ? 30_000 : 10_000;
     const id = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
-        void carregarDados();
+        void carregarDados(true);
       }
-    }, 10000);
+    }, intervaloMs);
     return () => window.clearInterval(id);
-  }, [carregarDados]);
+  }, [carregarDados, isVisualizador]);
 
   const handleStatusDireto = async (quarto: QuartoMapa, novoStatus: StatusQuarto) => {
     try {
@@ -291,6 +295,14 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-4 pb-24 space-y-4">
+      {/* Banner de Modo Visualização */}
+      {isVisualizador && (
+        <div className="flex items-center gap-2 rounded-xl bg-sky-50 border border-sky-200 px-4 py-2.5 text-xs font-semibold text-sky-700">
+          <span className="inline-block h-2 w-2 rounded-full bg-sky-500 animate-pulse" />
+          Modo Visualização — Atualização automática ativa a cada 30 segundos
+        </div>
+      )}
+
       {/* Barra Gerencial no Topo da Aba Mapa (Exclusiva GERENTE) */}
       {isGerente && (
         <div className="flex items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 shadow-sm">
@@ -315,17 +327,19 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
         </div>
       )}
 
-      {/* Botão global "+ Nova Reserva" — visível a todos os perfis */}
-      <div className="flex justify-end">
-        <button
-          type="button"
-          onClick={() => setQuartoReserva('global')}
-          className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 shadow-sm active:scale-95 hover:bg-sky-50"
-        >
-          <CalendarClock className="h-4 w-4" />
-          <span>+ Nova Reserva</span>
-        </button>
-      </div>
+      {/* Botão global "+ Nova Reserva" — oculto para VISUALIZADOR */}
+      {!isVisualizador && (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            onClick={() => setQuartoReserva('global')}
+            className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 shadow-sm active:scale-95 hover:bg-sky-50"
+          >
+            <CalendarClock className="h-4 w-4" />
+            <span>+ Nova Reserva</span>
+          </button>
+        </div>
+      )}
 
       {toastSucesso && (
         <div className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-md">
@@ -346,8 +360,8 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
         onAlterarFiltro={setFiltro}
       />
 
-      {/* Vista: Lista de reservas futuras (filtro RESERVADO) */}
-      {modoListaReservas ? (
+      {/* Vista: Lista de reservas futuras (filtro RESERVADO) — oculta para VISUALIZADOR */}
+      {modoListaReservas && !isVisualizador ? (
         <ListaReservasFuturas
           reservas={reservas}
           quartos={quartos}
@@ -365,17 +379,18 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
               key={quarto.id}
               quarto={quarto}
               isGerente={isGerente}
-              onAbrirCheckin={handleAbrirCheckin}
-              onAbrirReserva={setQuartoReserva}
-              onAbrirCheckout={setQuartoCheckout}
-              onAbrirManutencao={(q) => setModalTexto({ quarto: q, modo: 'manutencao' })}
-              onAbrirObservacao={(q) => setModalTexto({ quarto: q, modo: 'observacao' })}
-              onAbrirEstorno={setQuartoEstorno}
-              onAbrirRenovacao={setQuartoRenovacao}
-              onAbrirEdicaoHospedagem={setQuartoEdicaoHosp}
-              onAbrirEdicaoQuarto={(q) => setModalQuartoForm({ aberto: true, quarto: q })}
-              onAlterarStatusDireto={handleStatusDireto}
-              onCancelarReserva={handleCancelarReserva}
+              ocultarFinanceiro={isVisualizador}
+              onAbrirCheckin={isVisualizador ? undefined : handleAbrirCheckin}
+              onAbrirReserva={isVisualizador ? undefined : setQuartoReserva}
+              onAbrirCheckout={isVisualizador ? undefined : setQuartoCheckout}
+              onAbrirManutencao={isVisualizador ? undefined : (q) => setModalTexto({ quarto: q, modo: 'manutencao' })}
+              onAbrirObservacao={isVisualizador ? undefined : (q) => setModalTexto({ quarto: q, modo: 'observacao' })}
+              onAbrirEstorno={isVisualizador ? undefined : setQuartoEstorno}
+              onAbrirRenovacao={isVisualizador ? undefined : setQuartoRenovacao}
+              onAbrirEdicaoHospedagem={isVisualizador ? undefined : setQuartoEdicaoHosp}
+              onAbrirEdicaoQuarto={isVisualizador ? undefined : (q) => setModalQuartoForm({ aberto: true, quarto: q })}
+              onAlterarStatusDireto={isVisualizador ? undefined : handleStatusDireto}
+              onCancelarReserva={isVisualizador ? undefined : handleCancelarReserva}
             />
           ))}
         </div>
