@@ -7,6 +7,22 @@
 
 ## Prioridade Alta
 
+### ✅ Item 10 — Suporte completo a PWA Standalone no iPhone (Safari / iOS)
+**Status:** Implementado (2026-11-28)
+
+**Problema:** O PWA possuía apenas `icon.svg` e configurações genéricas, sem `apple-touch-icon.png`, ícones PNG no manifesto ou instruções de instalação no iOS.
+
+**Solução implementada:**
+- **Ícones PNG em `frontend/public/`:** Gerados `apple-touch-icon.png` (`180x180` opaco), `pwa-192x192.png` (`192x192`) e `pwa-512x512.png` (`512x512`) a partir do design de `icon.svg`.
+- **Meta tags iOS (`frontend/index.html`):** Adicionados `apple-mobile-web-app-capable="yes"`, `apple-mobile-web-app-status-bar-style="default"`, `apple-mobile-web-app-title="Pousada"`, links `apple-touch-icon` e viewport `width=device-width, initial-scale=1.0, viewport-fit=cover`.
+- **Manifesto e Service Worker (`frontend/vite.config.ts`):** `scope: "/"`, `start_url: "/"`, `display: "standalone"`, ícones PNG `192x192` e `512x512`, `cleanupOutdatedCaches: true`, `clientsClaim: true`, `skipWaiting: true` e `navigateFallback: "/index.html"` (ignorando `/api/`).
+- **Safe Area & Guia de Instalação (`index.css`, `TopBar.tsx`, `LoginPage.tsx`):** Adicionado `pt-safe` (`env(safe-area-inset-top)`) no cabeçalho e guia discreto na tela de login quando acessada no Safari do iOS fora do modo standalone.
+
+**Critério de aceite:**
+- [x] `npm run build` gera `dist/manifest.webmanifest`, `dist/apple-touch-icon.png`, `dist/pwa-192x192.png`, `dist/pwa-512x512.png` e `dist/sw.js` sem erros.
+
+---
+
 ### ✅ Item 9 — Café da manhã incluso e Empresas Conveniadas (Faturamento Posterior)
 **Status:** Implementado (2026-11-28)
 

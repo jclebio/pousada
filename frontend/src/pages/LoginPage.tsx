@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Eye, EyeOff, Hotel, Lock, User } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { Eye, EyeOff, Hotel, Lock, Share, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export const LoginPage: React.FC = () => {
@@ -9,6 +9,18 @@ export const LoginPage: React.FC = () => {
   const [mostrarSenha, setMostrarSenha] = useState(false);
   const [carregando, setCarregando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [avisoIosDispensado, setAvisoIosDispensado] = useState(false);
+
+  const mostrarGuiaIOS = useMemo(() => {
+    if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+    const isIOS =
+      /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const isStandalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      Boolean((window.navigator as Navigator & { standalone?: boolean }).standalone);
+    return isIOS && !isStandalone;
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,6 +109,25 @@ export const LoginPage: React.FC = () => {
             {carregando ? 'Entrando...' : 'Acessar Sistema'}
           </button>
         </form>
+
+        {mostrarGuiaIOS && !avisoIosDispensado && (
+          <div className="rounded-2xl border border-slate-700 bg-slate-800/90 p-3.5 text-xs text-slate-200 flex items-start gap-2.5">
+            <Share className="h-4 w-4 shrink-0 text-emerald-400 mt-0.5" />
+            <div className="flex-1 leading-relaxed">
+              <span className="font-bold text-white">Instalar no iPhone:</span> no Safari, toque em{' '}
+              <strong className="text-emerald-300">Compartilhar</strong> e depois em{' '}
+              <strong className="text-emerald-300">Adicionar à Tela de Início</strong>.
+            </div>
+            <button
+              type="button"
+              onClick={() => setAvisoIosDispensado(true)}
+              aria-label="Fechar aviso"
+              className="text-slate-400 hover:text-white p-0.5"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

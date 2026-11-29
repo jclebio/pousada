@@ -20,7 +20,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   const { usuario, isGerente, isVisualizador, sair } = useAuth();
 
   return (
-    <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md">
+    <header className="sticky top-0 z-30 bg-slate-900 text-white shadow-md pt-safe">
       <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
         <div className="flex items-center gap-2.5">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
