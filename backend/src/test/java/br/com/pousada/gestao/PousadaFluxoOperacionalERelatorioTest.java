@@ -7,6 +7,7 @@ import br.com.pousada.gestao.domain.entity.Usuario;
 import br.com.pousada.gestao.domain.enums.PerfilUsuario;
 import br.com.pousada.gestao.domain.enums.StatusHospedagem;
 import br.com.pousada.gestao.domain.enums.StatusQuarto;
+import br.com.pousada.gestao.repository.ConfiguracaoPousadaRepository;
 import br.com.pousada.gestao.repository.EmpresaConveniadaRepository;
 import br.com.pousada.gestao.repository.HistoricoOperacaoRepository;
 import br.com.pousada.gestao.repository.HospedagemRepository;
@@ -75,6 +76,9 @@ class PousadaFluxoOperacionalERelatorioTest {
     private EmpresaConveniadaRepository empresaRepository;
 
     @Autowired
+    private ConfiguracaoPousadaRepository configuracaoPousadaRepository;
+
+    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @MockitoSpyBean
@@ -90,6 +94,7 @@ class PousadaFluxoOperacionalERelatorioTest {
     void setUp() throws Exception {
         historicoRepository.deleteAll();
         hospedagemRepository.deleteAll();
+        configuracaoPousadaRepository.deleteAll();
         empresaRepository.deleteAll();
         quartoRepository.deleteAll();
         usuarioRepository.deleteAll();
@@ -1030,5 +1035,72 @@ class PousadaFluxoOperacionalERelatorioTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalPendente").value(0))
                 .andExpect(jsonPath("$.totalPago").value(540.00));
+    }
+
+    @Test
+    void deveConsultarTabelaCafeParaTodosPerfisEAtualizarApenasComoGerente() throws Exception {
+        criarUsuario("Visualizador Cafe", "vis_cafe", "senha12345", PerfilUsuario.VISUALIZADOR);
+        String tokenVis = login("vis_cafe", "senha12345");
+
+        // 1. GERENTE, ATENDENTE e VISUALIZADOR conseguem consultar (200 OK)
+        mockMvc.perform(get("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valoresHospedagem").isArray())
+                .andExpect(jsonPath("$.valorCafeIndividual").isNumber());
+
+        mockMvc.perform(get("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenVis))
+                .andExpect(status().isOk());
+
+        String payloadUpdate = """
+                {
+                  "valoresHospedagem": [
+                    { "tipo": "Single", "descricao": "1 pessoa", "valorDiaria": 165.00 },
+                    { "tipo": "Casal", "descricao": "2 pessoas", "valorDiaria": 240.00 }
+                  ],
+                  "valorCafeIndividual": 30.00,
+                  "itensCafeManha": "Café, leite, suco, pães, bolo e frutas.",
+                  "observacoes": "Servido das 07h às 09h30."
+                }
+                """;
+
+        // 2. ATENDENTE e VISUALIZADOR recebem 403 Forbidden no PUT
+        mockMvc.perform(put("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadUpdate))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenVis)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadUpdate))
+                .andExpect(status().isForbidden());
+
+        // 3. GERENTE consegue atualizar (200 OK) e grava auditoria em historico_operacoes
+        mockMvc.perform(put("/api/configuracoes/tabela-cafe")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadUpdate))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valorCafeIndividual").value(30.00))
+                .andExpect(jsonPath("$.valoresHospedagem[0].tipo").value("Single"))
+                .andExpect(jsonPath("$.valoresHospedagem[0].valorDiaria").value(165.00))
+                .andExpect(jsonPath("$.itensCafeManha").value("Café, leite, suco, pães, bolo e frutas."));
+
+        assertThat(historicoRepository.findAll()).anyMatch(h ->
+                "ATUALIZACAO_TABELA_CAFE".equals(h.getTipoOperacao()) &&
+                h.getUsuario().getId().equals(gerente.getId())
+        );
+
+        // 4. Endpoint de auditoria não quebra com quarto nulo
+        mockMvc.perform(get("/api/auditoria")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk());
     }
 }

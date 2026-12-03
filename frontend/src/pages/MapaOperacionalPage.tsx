@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Plus } from 'lucide-react';
+import { CalendarClock, Coffee, Plus } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import type {
@@ -25,6 +25,7 @@ import { QuartoFormModal } from '../components/mapa/QuartoFormModal';
 import { RenovarDiariaModal } from '../components/mapa/RenovarDiariaModal';
 import { EditarHospedagemModal } from '../components/mapa/EditarHospedagemModal';
 import ModalCancelamentoReserva, { type DadosCancelamento } from '../components/mapa/ModalCancelamentoReserva';
+import { ModalTabelaCafe } from '../components/mapa/ModalTabelaCafe';
 
 interface MapaOperacionalPageProps {
   sinalAtualizacao: number;
@@ -63,6 +64,7 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     quarto?: QuartoMapa | null;
   }>({ aberto: false, quarto: null });
   const [dadosCancelamento, setDadosCancelamento] = useState<DadosCancelamento | null>(null);
+  const [modalTabelaCafeAberto, setModalTabelaCafeAberto] = useState(false);
 
   const exibirToast = (msg: string) => {
     setToastSucesso(msg);
@@ -303,10 +305,10 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
         </div>
       )}
 
-      {/* Barra Gerencial no Topo da Aba Mapa (Exclusiva GERENTE) */}
-      {isGerente && (
-        <div className="flex items-center justify-between gap-3 rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 shadow-sm">
-          <label className="flex items-center gap-2 text-xs font-semibold text-slate-600 select-none">
+      {/* Barra Superior Unificada de Ações */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-2xl bg-white border border-slate-200 px-3.5 py-2.5 shadow-sm">
+        {isGerente ? (
+          <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 select-none cursor-pointer">
             <input
               type="checkbox"
               checked={mostrarInativos}
@@ -315,31 +317,46 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
             />
             <span>Mostrar inativos</span>
           </label>
+        ) : (
+          <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            Mapa de Quartos
+          </span>
+        )}
 
+        <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
           <button
             type="button"
-            onClick={() => setModalQuartoForm({ aberto: true, quarto: null })}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white shadow-sm active:scale-95 hover:bg-slate-800"
+            onClick={() => setModalTabelaCafeAberto(true)}
+            title="Consultar valores de diárias e café da manhã"
+            className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 shadow-sm hover:bg-amber-100 active:scale-95 transition"
           >
-            <Plus className="h-4 w-4" />
-            <span>+ Quarto</span>
+            <Coffee className="h-4 w-4 text-amber-600" />
+            <span>Valores e Café</span>
           </button>
-        </div>
-      )}
 
-      {/* Botão global "+ Nova Reserva" — oculto para VISUALIZADOR */}
-      {!isVisualizador && (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => setQuartoReserva('global')}
-            className="flex min-h-[40px] items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 shadow-sm active:scale-95 hover:bg-sky-50"
-          >
-            <CalendarClock className="h-4 w-4" />
-            <span>+ Nova Reserva</span>
-          </button>
+          {!isVisualizador && (
+            <button
+              type="button"
+              onClick={() => setQuartoReserva('global')}
+              className="flex min-h-[38px] items-center gap-1.5 rounded-xl border border-sky-300 bg-white px-3 py-1.5 text-xs font-bold text-sky-700 shadow-sm active:scale-95 hover:bg-sky-50 transition"
+            >
+              <CalendarClock className="h-4 w-4" />
+              <span>+ Nova Reserva</span>
+            </button>
+          )}
+
+          {isGerente && (
+            <button
+              type="button"
+              onClick={() => setModalQuartoForm({ aberto: true, quarto: null })}
+              className="flex min-h-[38px] items-center gap-1.5 rounded-xl bg-slate-900 px-3 py-1.5 text-xs font-bold text-white shadow-sm active:scale-95 hover:bg-slate-800 transition"
+            >
+              <Plus className="h-4 w-4" />
+              <span>+ Quarto</span>
+            </button>
+          )}
         </div>
-      )}
+      </div>
 
       {toastSucesso && (
         <div className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-md">
@@ -472,6 +489,11 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
         dados={dadosCancelamento}
         onFechar={() => setDadosCancelamento(null)}
         onConfirmar={handleConfirmarCancelamento}
+      />
+
+      <ModalTabelaCafe
+        aberto={modalTabelaCafeAberto}
+        onFechar={() => setModalTabelaCafeAberto(false)}
       />
     </div>
   );

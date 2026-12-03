@@ -110,28 +110,43 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border-2 shadow-sm transition ${quarto.ativo ? `${estilo.cardBg} ${estilo.border}` : 'bg-slate-100 border-dashed border-slate-300 opacity-75'
+      className={`relative flex flex-col h-full overflow-hidden rounded-2xl border-2 shadow-sm transition ${quarto.ativo ? `${estilo.cardBg} ${estilo.border}` : 'bg-slate-100 border-dashed border-slate-300 opacity-75'
         }`}
     >
-      <div className={`h-1.5 w-full ${quarto.ativo ? estilo.barraTopo : 'bg-slate-400'}`} />
+      <div className={`h-1.5 w-full shrink-0 ${quarto.ativo ? estilo.barraTopo : 'bg-slate-400'}`} />
 
-      <div className="p-4 space-y-3">
+      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-3">
         {/* Cabeçalho do Card */}
         <div className="flex items-start justify-between gap-2">
-          <div>
-            <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="text-xl font-extrabold text-slate-900">Quarto {quarto.numero}</span>
               <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${estilo.badge}`}>
                 {quarto.ativo ? estilo.rotulo : 'Inativo'}
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 leading-snug break-words">
               {quarto.descricao || 'Suíte padrão'} • Até {quarto.capacidadeMaxima} pessoa(s)
               {!ocultarFinanceiro && quarto.diariaPadrao != null && ` • ${formatarMoeda(quarto.diariaPadrao)}/noite`}
             </p>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 shrink-0">
+            {quarto.ativo &&
+              onAbrirManutencao &&
+              (quarto.status === 'DISPONIVEL' ||
+                quarto.status === 'AGUARDANDO_LIMPEZA' ||
+                quarto.status === 'EM_LIMPEZA') && (
+                <button
+                  type="button"
+                  onClick={() => onAbrirManutencao?.(quarto)}
+                  title="Registrar manutenção"
+                  className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 active:scale-95 hover:bg-slate-50"
+                >
+                  <Wrench className="h-4 w-4" />
+                </button>
+              )}
             {onAbrirObservacao && (
               <button
                 type="button"
@@ -277,6 +292,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
             <span className="break-words">{quarto.observacaoAtual}</span>
           </div>
         )}
+        </div>
 
         {/* Botões de Ação Contextuais — ocultos quando nenhum handler de ação está presente (ex.: perfil VISUALIZADOR) */}
         {quarto.ativo && onAbrirCheckin && (
@@ -294,17 +310,10 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 <button
                   type="button"
                   onClick={() => onAbrirReserva?.(quarto)}
-                  className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-sky-300 bg-white px-3 py-2.5 text-xs font-bold text-sky-700 active:scale-[0.98]"
+                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-white px-4 py-2.5 text-sm font-bold text-sky-700 active:scale-[0.98] hover:bg-sky-50"
                 >
                   <CalendarClock className="h-4 w-4" />
                   <span>Reservar</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAbrirManutencao?.(quarto)}
-                  className="flex min-h-[44px] items-center justify-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
-                >
-                  <Wrench className="h-4 w-4" />
                 </button>
               </>
             )}
@@ -390,34 +399,18 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                   <CheckCircle2 className="h-4 w-4" />
                   <span>Liberar Quarto</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onAbrirManutencao?.(quarto)}
-                  className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
-                >
-                  <Wrench className="h-4 w-4" />
-                </button>
               </>
             )}
 
             {quarto.status === 'EM_LIMPEZA' && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
-                  className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
-                >
-                  <CheckCircle2 className="h-4 w-4" />
-                  <span>Concluir Limpeza (Disponível)</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onAbrirManutencao?.(quarto)}
-                  className="flex min-h-[44px] items-center justify-center rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 active:scale-[0.98]"
-                >
-                  <Wrench className="h-4 w-4" />
-                </button>
-              </>
+              <button
+                type="button"
+                onClick={() => onAlterarStatusDireto?.(quarto, 'DISPONIVEL')}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm active:scale-[0.98]"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                <span>Concluir Limpeza (Disponível)</span>
+              </button>
             )}
 
             {quarto.status === 'EM_MANUTENCAO' && (

@@ -246,7 +246,7 @@ public class RelatorioVacanciaService {
         return historicoRepository.buscarRecentes(PageRequest.of(0, tam)).stream()
                 .map(h -> new AuditoriaItemDTO(
                         h.getId(),
-                        h.getQuarto().getNumero(),
+                        h.getQuarto() != null ? h.getQuarto().getNumero() : "-",
                         h.getHospedagem() != null ? h.getHospedagem().getId() : null,
                         h.getUsuario().getNome(),
                         h.getTipoOperacao(),

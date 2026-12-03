@@ -7,6 +7,42 @@
 
 ## Prioridade Alta
 
+### ✅ Item 12 — Refinamento visual e ergonômico (UI/UX) da guia Mapa
+**Status:** Implementado (2026-12-02)
+
+**Solução implementada:**
+- **Barra superior unificada (`MapaOperacionalPage.tsx`):** `"Mostrar inativos"` (esquerda, `GERENTE`) e botões `"Valores e Café"`, `"+ Nova Reserva"` e `"+ Quarto"` agrupados à direita em uma única barra responsiva.
+- **Filtros de status (`ResumoStatusBar.tsx`):** Melhorado o contraste das pílulas e contadores zerados, mantendo rolagem horizontal suave (`overflow-x-auto whitespace-nowrap`).
+- **Cards dos quartos (`QuartoCard.tsx`):**
+  - Ações secundárias (manutenção `Wrench`, observação e edição) agrupadas no canto superior direito com tooltips descritivos.
+  - Rodapé exclusivo para ações operacionais principais (`Check-in` / `Reservar`, `Check-out` / `Renovar` / `Estornar`, limpeza e conclusão de reparo) com alinhamento uniforme na base (`flex flex-col h-full justify-between`).
+  - Melhorada a quebra de linha e legibilidade da descrição/capacidade/diária no cabeçalho do card.
+
+---
+
+### ✅ Item 11 — Tabela de Valores de Hospedagem, Café Individual e Itens do Café no Mapa
+**Status:** Implementado (2026-12-02)
+
+**Problema:** Funcionários precisavam consultar rapidamente os valores de referência das diárias, o preço do café da manhã individual e os itens servidos no café durante o atendimento, sem poluir a grade de quartos do Mapa e permitindo edição apenas pelo `GERENTE`.
+
+**Solução implementada:**
+- **Banco de Dados:** Migration Flyway `V9__criar_tabela_info_hospedagem_cafe.sql` criando a tabela `configuracoes_pousada` (registro inicial padrão `id = 1`) e liberando `quarto_id` nulo em `historico_operacoes` para auditoria global.
+- **Backend:**
+  - Entidade `ConfiguracaoPousada`, `ConfiguracaoPousadaRepository`, DTOs (`ValorHospedagemItemDTO`, `TabelaCafeResponse`, `AtualizarTabelaCafeRequest`), `ConfiguracaoPousadaService` e `ConfiguracaoPousadaController`.
+  - `GET /api/configuracoes/tabela-cafe` acessível a `GERENTE`, `ATENDENTE` e `VISUALIZADOR`.
+  - `PUT /api/configuracoes/tabela-cafe` restrito a `GERENTE` (`403 Forbidden` para demais perfis), gravando auditoria `ATUALIZACAO_TABELA_CAFE` em `historico_operacoes`.
+  - Testes automatizados em `PousadaFluxoOperacionalERelatorioTest` validando consulta para os 3 perfis, bloqueio `403` para `ATENDENTE`/`VISUALIZADOR`, atualização pelo `GERENTE` e registro no histórico.
+- **Frontend:**
+  - Botão compacto e discreto **"Valores e Café"** ao lado da barra de filtros de status na guia Mapa (`MapaOperacionalPage`).
+  - `ModalTabelaCafe`: exibe valores de hospedagem por categoria, valor do café individual, observações/horário, lista de itens do café da manhã, botão **"Copiar informações para WhatsApp"** e modo de edição exclusivo para `GERENTE`.
+
+**Critério de aceite:**
+- [x] Botão discreto no Mapa não altera os cards de quartos.
+- [x] Todos os perfis consultam (`200 OK`); apenas `GERENTE` edita (`PUT` retorna `403` para outros perfis).
+- [x] Testes de backend (`mvn test`) e build do frontend (`npm run build`) passando.
+
+---
+
 ### ✅ Item 10 — Suporte completo a PWA Standalone no iPhone (Safari / iOS)
 **Status:** Implementado (2026-11-28)
 

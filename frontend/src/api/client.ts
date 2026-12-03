@@ -1,5 +1,6 @@
 import type {
   AtualizarMeuPerfilPayload,
+  AtualizarTabelaCafePayload,
   AtualizarUsuarioPorGerentePayload,
   CheckinPayload,
   CriarUsuarioPayload,
@@ -18,6 +19,7 @@ import type {
   ReservaPayload,
   StatusPagamentoEmpresa,
   StatusQuarto,
+  TabelaCafe,
   UsuarioDetalhes,
   UsuarioResumo
 } from '../types';
@@ -285,5 +287,13 @@ export const api = {
     requisitar<HospedagemResponse[]>('/hospedagens/quitar-empresa-lote', {
       method: 'PATCH',
       body: JSON.stringify({ hospedagemIds })
+    }),
+
+  obterTabelaCafe: () => requisitar<TabelaCafe>('/configuracoes/tabela-cafe'),
+
+  atualizarTabelaCafe: (payload: AtualizarTabelaCafePayload) =>
+    requisitar<TabelaCafe>('/configuracoes/tabela-cafe', {
+      method: 'PUT',
+      body: JSON.stringify(payload)
     })
 };

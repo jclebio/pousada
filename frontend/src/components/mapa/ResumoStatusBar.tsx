@@ -60,7 +60,7 @@ export const ResumoStatusBar: React.FC<ResumoStatusBarProps> = ({
   ];
 
   return (
-    <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+    <div className="flex gap-2 overflow-x-auto whitespace-nowrap pb-1 no-scrollbar">
       {itens.map((item) => {
         const selecionado = filtroAtual === item.chave;
         return (
@@ -71,13 +71,17 @@ export const ResumoStatusBar: React.FC<ResumoStatusBarProps> = ({
             className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition active:scale-95 ${
               selecionado
                 ? `${item.badgeClass} border-transparent shadow-sm`
-                : 'border-slate-200 bg-white text-slate-700'
+                : 'border-slate-300 bg-white text-slate-800 hover:border-slate-400'
             }`}
           >
             <span>{item.label}</span>
             <span
-              className={`rounded-full px-1.5 py-0.5 text-[11px] leading-none ${
-                selecionado ? 'bg-white/25 text-white' : 'bg-slate-100 text-slate-600'
+              className={`rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none ${
+                selecionado
+                  ? 'bg-white/25 text-white'
+                  : item.count === 0
+                    ? 'bg-slate-200/80 text-slate-600'
+                    : 'bg-slate-200 text-slate-800'
               }`}
             >
               {item.count}

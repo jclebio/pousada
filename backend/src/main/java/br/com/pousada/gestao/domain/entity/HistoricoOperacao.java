@@ -24,8 +24,8 @@ public class HistoricoOperacao {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "quarto_id", nullable = false)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "quarto_id")
     private Quarto quarto;
 
     @ManyToOne(fetch = FetchType.LAZY)

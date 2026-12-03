@@ -231,6 +231,28 @@ export interface RelatorioEmpresa {
   itens: ItemRelatorioEmpresa[];
 }
 
+export interface ValorHospedagemItem {
+  tipo: string;
+  descricao?: string | null;
+  valorDiaria: number;
+}
+
+export interface TabelaCafe {
+  valoresHospedagem: ValorHospedagemItem[];
+  valorCafeIndividual: number;
+  itensCafeManha: string;
+  observacoes?: string | null;
+  atualizadoEm?: string | null;
+  atualizadoPor?: string | null;
+}
+
+export interface AtualizarTabelaCafePayload {
+  valoresHospedagem: ValorHospedagemItem[];
+  valorCafeIndividual: number;
+  itensCafeManha: string;
+  observacoes?: string | null;
+}
+
 export interface DesempenhoQuarto {
   quartoId: number;
   numeroQuarto: string;
