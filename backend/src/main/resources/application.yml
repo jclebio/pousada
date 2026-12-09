@@ -39,3 +39,7 @@ app:
     webhook-url: ${WHATSAPP_WEBHOOK_URL:}
     api-token: ${WHATSAPP_API_TOKEN:}
     destino-grupo: ${WHATSAPP_DESTINO_GRUPO:}
+  alerta-reservas:
+    webhook-url: ${ALERTA_RESERVAS_WEBHOOK_URL:}
+    cron-manha: ${ALERTA_RESERVAS_CRON_MANHA:0 30 7 * * *}
+    cron-noite: ${ALERTA_RESERVAS_CRON_NOITE:0 0 18 * * *}

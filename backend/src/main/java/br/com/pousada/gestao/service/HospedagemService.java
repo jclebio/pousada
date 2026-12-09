@@ -212,10 +212,13 @@ public class HospedagemService {
         validarConflitoDatas(quarto, dataCheckin, dataCheckoutPrevista, null);
 
         LocalDate hoje = LocalDate.now();
-        // Item 2: o status físico do quarto só é relevante para reservas de HOJE (não futuras).
-        // Reservas futuras são permitidas em qualquer status (a validação de conflito de datas já cobre sobreposições).
-        if (!dataCheckin.isAfter(hoje) && quarto.getStatus() != StatusQuarto.DISPONIVEL
-                && quarto.getStatus() != StatusQuarto.RESERVADO) {
+        // Item 2 + Melhoria Reservas: para reservas de HOJE, permite DISPONIVEL, RESERVADO, AGUARDANDO_LIMPEZA e EM_LIMPEZA.
+        // Bloqueia apenas se o quarto estiver OCUPADO (conflito também coberto acima) ou EM_MANUTENCAO.
+        if (!dataCheckin.isAfter(hoje)
+                && quarto.getStatus() != StatusQuarto.DISPONIVEL
+                && quarto.getStatus() != StatusQuarto.RESERVADO
+                && quarto.getStatus() != StatusQuarto.AGUARDANDO_LIMPEZA
+                && quarto.getStatus() != StatusQuarto.EM_LIMPEZA) {
             throw new RegraNegocioException("Quarto " + quarto.getNumero()
                     + " não está disponível para reserva na data de hoje (status atual: " + quarto.getStatus() + ").");
         }

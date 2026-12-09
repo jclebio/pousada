@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CalendarClock, Coffee, Plus } from 'lucide-react';
+import { Bell, Building2, CalendarClock, ChevronDown, ChevronUp, Coffee, Plus } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { hojeISO, somarDiasISO } from '../utils/formatters';
 import type {
   CheckinPayload,
   EditarHospedagemPayload,
@@ -65,6 +66,7 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
   }>({ aberto: false, quarto: null });
   const [dadosCancelamento, setDadosCancelamento] = useState<DadosCancelamento | null>(null);
   const [modalTabelaCafeAberto, setModalTabelaCafeAberto] = useState(false);
+  const [alertasAberto, setAlertasAberto] = useState(false);
 
   const exibirToast = (msg: string) => {
     setToastSucesso(msg);
@@ -139,7 +141,12 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
       valorAntecipado: reserva.valorAntecipado,
       valorPagoCheckin: reserva.valorPagoCheckin,
       saldoAReceber: reserva.saldoAReceber,
-      registradoPor: reserva.registradoPor
+      registradoPor: reserva.registradoPor,
+      cafeManhaIncluso: reserva.cafeManhaIncluso,
+      faturadoEmpresa: reserva.faturadoEmpresa,
+      empresaId: reserva.empresaId,
+      nomeEmpresa: reserva.nomeEmpresa,
+      statusPagamentoEmpresa: reserva.statusPagamentoEmpresa
     };
     setQuartoCheckin(quarto);
     setReservaCheckin(resumo);
@@ -295,6 +302,12 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     return q.status === filtro;
   });
 
+  const hojeStr = hojeISO();
+  const amanhaStr = somarDiasISO(hojeStr, 1);
+  const reservasHoje = reservas.filter((r) => r.dataCheckin === hojeStr);
+  const reservasAmanha = reservas.filter((r) => r.dataCheckin === amanhaStr);
+  const totalAlertasProximas = reservasHoje.length + reservasAmanha.length;
+
   return (
     <div className="mx-auto max-w-4xl px-4 py-4 pb-24 space-y-4">
       {/* Banner de Modo Visualização */}
@@ -367,6 +380,140 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
       {erroBanner && (
         <div className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-semibold text-rose-700">
           {erroBanner}
+        </div>
+      )}
+
+      {/* Faixa Compacta Recolhível: Lembretes de Chegada (Hoje e Amanhã) */}
+      {!isVisualizador && totalAlertasProximas > 0 && (
+        <div className="rounded-2xl border border-sky-200 bg-sky-50/80 shadow-sm overflow-hidden">
+          <button
+            type="button"
+            onClick={() => setAlertasAberto((v) => !v)}
+            className="w-full flex items-center justify-between gap-3 px-3.5 py-2.5 text-left hover:bg-sky-100/60 transition"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-600 text-white">
+                <Bell className="h-3.5 w-3.5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-xs font-extrabold text-sky-950">
+                  Lembretes de Chegada
+                </span>
+                <span className="ml-2 text-[11px] font-semibold text-sky-800">
+                  {reservasHoje.length > 0 && `${reservasHoje.length} hoje`}
+                  {reservasHoje.length > 0 && reservasAmanha.length > 0 && ' • '}
+                  {reservasAmanha.length > 0 && `${reservasAmanha.length} amanhã`}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <span className="rounded-full bg-sky-600 px-2 py-0.5 text-[11px] font-bold text-white">
+                {totalAlertasProximas}
+              </span>
+              {alertasAberto ? (
+                <ChevronUp className="h-4 w-4 text-sky-700" />
+              ) : (
+                <ChevronDown className="h-4 w-4 text-sky-700" />
+              )}
+            </div>
+          </button>
+
+          {alertasAberto && (
+            <div className="border-t border-sky-200 bg-white/90 px-3.5 py-3 space-y-3">
+              {reservasHoje.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-emerald-700">
+                    Entradas de Hoje ({reservasHoje.length})
+                  </div>
+                  <div className="space-y-1.5">
+                    {reservasHoje.map((r) => {
+                      const quartoAlvo = quartos.find((q) => q.id === r.quartoId);
+                      return (
+                        <div
+                          key={r.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 px-3 py-2 text-xs"
+                        >
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <div className="font-bold text-slate-900 truncate">
+                              Quarto {r.numeroQuarto} • {r.nomeHospede}{' '}
+                              <span className="font-normal text-slate-600">
+                                ({r.quantidadePessoas}p • {r.quantidadeDiarias}d)
+                              </span>
+                            </div>
+                            {(r.cafeManhaIncluso || r.faturadoEmpresa) && (
+                              <div className="flex flex-wrap gap-1">
+                                {r.cafeManhaIncluso && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                    <Coffee className="h-2.5 w-2.5" /> Café incluso
+                                  </span>
+                                )}
+                                {r.faturadoEmpresa && (
+                                  <span className="inline-flex items-center gap-1 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                                    <Building2 className="h-2.5 w-2.5" /> {r.nomeEmpresa || 'Empresa'}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          {quartoAlvo && (
+                            <button
+                              type="button"
+                              onClick={() => handleCheckinDeReserva(r, quartoAlvo)}
+                              className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-700 active:scale-95"
+                            >
+                              Dar Entrada
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {reservasAmanha.length > 0 && (
+                <div className="space-y-1.5">
+                  <div className="text-[11px] font-extrabold uppercase tracking-wide text-sky-700">
+                    Entradas de Amanhã — Faltando 1 dia ({reservasAmanha.length})
+                  </div>
+                  <div className="space-y-1.5">
+                    {reservasAmanha.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50/50 px-3 py-2 text-xs"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="font-bold text-slate-900 truncate">
+                            Quarto {r.numeroQuarto} • {r.nomeHospede}{' '}
+                            <span className="font-normal text-slate-600">
+                              ({r.quantidadePessoas}p • {r.quantidadeDiarias}d)
+                            </span>
+                          </div>
+                          {(r.cafeManhaIncluso || r.faturadoEmpresa) && (
+                            <div className="flex flex-wrap gap-1">
+                              {r.cafeManhaIncluso && (
+                                <span className="inline-flex items-center gap-1 rounded bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                  <Coffee className="h-2.5 w-2.5" /> Café incluso
+                                </span>
+                              )}
+                              {r.faturadoEmpresa && (
+                                <span className="inline-flex items-center gap-1 rounded bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                                  <Building2 className="h-2.5 w-2.5" /> {r.nomeEmpresa || 'Empresa'}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <span className="rounded-md bg-sky-100 px-2 py-0.5 text-[10px] font-bold text-sky-800">
+                          Preparar quarto
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 

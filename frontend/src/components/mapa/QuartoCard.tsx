@@ -253,7 +253,7 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
             <div className="flex items-center justify-between text-[11px] text-sky-700">
               <span>
                 {quarto.proximaReserva.quantidadePessoas} pessoa(s)
-                {!ocultarFinanceiro && quarto.proximaReserva.valorAntecipado != null && quarto.proximaReserva.valorAntecipado > 0 &&
+                {!ocultarFinanceiro && !quarto.proximaReserva.faturadoEmpresa && quarto.proximaReserva.valorAntecipado != null && quarto.proximaReserva.valorAntecipado > 0 &&
                   ` • Sinal: ${formatarMoeda(quarto.proximaReserva.valorAntecipado)}`}
               </span>
               <div className="flex items-center gap-2">
@@ -277,6 +277,22 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                 )}
               </div>
             </div>
+            {(quarto.proximaReserva.cafeManhaIncluso || (!ocultarFinanceiro && quarto.proximaReserva.faturadoEmpresa)) && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                {quarto.proximaReserva.cafeManhaIncluso && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                    <Coffee className="h-2.5 w-2.5" />
+                    Café incluso
+                  </span>
+                )}
+                {!ocultarFinanceiro && quarto.proximaReserva.faturadoEmpresa && (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-bold text-indigo-800">
+                    <Building2 className="h-2.5 w-2.5" />
+                    Empresa: {quarto.proximaReserva.nomeEmpresa || 'Conveniada'}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
         )}
 

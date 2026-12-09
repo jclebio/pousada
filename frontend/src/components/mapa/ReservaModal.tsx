@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
-import { CalendarClock, Minus, Plus, X } from 'lucide-react';
-import type { QuartoMapa, ReservaPayload } from '../../types';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Building2, CalendarClock, Coffee, Minus, Plus, X } from 'lucide-react';
+import { api } from '../../api/client';
+import type { EmpresaConveniada, QuartoMapa, ReservaPayload } from '../../types';
 import {
   formatarDataBR,
   hojeISO,
@@ -45,8 +46,26 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
   );
   const [valorAntecipadoStr, setValorAntecipadoStr] = useState('0');
   const [observacaoQuarto, setObservacaoQuarto] = useState('');
+  const [cafeManhaIncluso, setCafeManhaIncluso] = useState(false);
+  const [faturadoEmpresa, setFaturadoEmpresa] = useState(false);
+  const [empresaId, setEmpresaId] = useState<number | ''>('');
+  const [empresas, setEmpresas] = useState<EmpresaConveniada[]>([]);
+  const [erroEmpresas, setErroEmpresas] = useState<string | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+
+  useEffect(() => {
+    api
+      .listarEmpresas(true)
+      .then((lista) => {
+        setEmpresas(lista);
+        setErroEmpresas(null);
+      })
+      .catch((err) => {
+        setEmpresas([]);
+        setErroEmpresas(err instanceof Error ? err.message : 'Erro ao carregar empresas.');
+      });
+  }, []);
 
   const dataSaida = useMemo(
     () => somarDiasISO(dataCheckin, quantidadeDiarias),
@@ -80,6 +99,10 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
       setErro('Selecione um quarto para a reserva.');
       return;
     }
+    if (faturadoEmpresa && empresaId === '') {
+      setErro('Selecione a empresa conveniada para faturamento.');
+      return;
+    }
     try {
       setSalvando(true);
       await onConfirmar({
@@ -89,8 +112,11 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
         dataCheckin,
         quantidadeDiarias,
         valorTotal: parseValorDecimal(valorTotalStr),
-        valorAntecipado: parseValorDecimal(valorAntecipadoStr),
-        observacaoQuarto: observacaoQuarto.trim() || undefined
+        valorAntecipado: faturadoEmpresa ? 0 : parseValorDecimal(valorAntecipadoStr),
+        observacaoQuarto: observacaoQuarto.trim() || undefined,
+        cafeManhaIncluso,
+        faturadoEmpresa,
+        empresaId: faturadoEmpresa && empresaId !== '' ? empresaId : null
       });
     } catch (err) {
       setErro(err instanceof Error ? err.message : 'Falha ao registrar reserva.');
@@ -234,7 +260,55 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             </strong>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <label className="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={cafeManhaIncluso}
+                onChange={(e) => setCafeManhaIncluso(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-amber-600"
+              />
+              <Coffee className="h-4 w-4 text-amber-600" />
+              <span>Café da manhã incluso</span>
+            </label>
+
+            <label className="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={faturadoEmpresa}
+                onChange={(e) => setFaturadoEmpresa(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+              />
+              <Building2 className="h-4 w-4 text-indigo-600" />
+              <span>Reserva faturada para empresa (pagamento posterior)</span>
+            </label>
+
+            {faturadoEmpresa && (
+              <div className="pt-1">
+                <label className="block text-[11px] font-bold uppercase text-indigo-800 mb-1">
+                  Empresa Conveniada *
+                </label>
+                <select
+                  required={faturadoEmpresa}
+                  value={empresaId}
+                  onChange={(e) => setEmpresaId(e.target.value ? Number(e.target.value) : '')}
+                  className="w-full rounded-xl border border-indigo-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 focus:border-indigo-600 focus:outline-none"
+                >
+                  <option value="">Selecione a empresa...</option>
+                  {empresas.map((emp) => (
+                    <option key={emp.id} value={emp.id}>
+                      {emp.nome}
+                    </option>
+                  ))}
+                </select>
+                {erroEmpresas && (
+                  <p className="mt-1 text-[11px] font-semibold text-rose-700">{erroEmpresas}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className={faturadoEmpresa ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
                 Valor Total (R$) *
@@ -250,20 +324,22 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
                 className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base font-bold"
               />
             </div>
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                Sinal Pago (R$)
-              </label>
-              <input
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                value={valorAntecipadoStr}
-                onChange={(e) => setValorAntecipadoStr(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base"
-              />
-            </div>
+            {!faturadoEmpresa && (
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  Sinal Pago (R$)
+                </label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  value={valorAntecipadoStr}
+                  onChange={(e) => setValorAntecipadoStr(e.target.value)}
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-base"
+                />
+              </div>
+            )}
           </div>
 
           <div>

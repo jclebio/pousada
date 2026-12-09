@@ -13,6 +13,7 @@ import br.com.pousada.gestao.repository.HistoricoOperacaoRepository;
 import br.com.pousada.gestao.repository.HospedagemRepository;
 import br.com.pousada.gestao.repository.QuartoRepository;
 import br.com.pousada.gestao.repository.UsuarioRepository;
+import br.com.pousada.gestao.service.AlertaReservasSchedulerService;
 import br.com.pousada.gestao.service.whatsapp.NotificacaoWhatsAppService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -77,6 +78,9 @@ class PousadaFluxoOperacionalERelatorioTest {
 
     @Autowired
     private ConfiguracaoPousadaRepository configuracaoPousadaRepository;
+
+    @Autowired
+    private AlertaReservasSchedulerService alertaReservasSchedulerService;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -1102,5 +1106,122 @@ class PousadaFluxoOperacionalERelatorioTest {
         mockMvc.perform(get("/api/auditoria")
                         .header("Authorization", "Bearer " + tokenGerente))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void devePermitirReservaParaHojeEmLimpezaComCafeEEmpresaEHerdarNoCheckin() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        quarto01.setStatus(StatusQuarto.AGUARDANDO_LIMPEZA);
+        quartoRepository.save(quarto01);
+
+        EmpresaConveniada lima = new EmpresaConveniada();
+        lima.setNome("Lima Transportes");
+        lima.setAtivo(true);
+        lima = empresaRepository.save(lima);
+
+        EmpresaConveniada inativa = new EmpresaConveniada();
+        inativa.setNome("Empresa Inativa");
+        inativa.setAtivo(false);
+        inativa = empresaRepository.save(inativa);
+
+        // 1. Tentativa com empresa inativa -> 400 Bad Request
+        String payloadInvalido = """
+                {
+                  "quartoId": %d,
+                  "nomeHospede": "Teste Inativo",
+                  "quantidadePessoas": 1,
+                  "dataCheckin": "%s",
+                  "quantidadeDiarias": 2,
+                  "valorTotal": 300.00,
+                  "cafeManhaIncluso": true,
+                  "faturadoEmpresa": true,
+                  "empresaId": %d
+                }
+                """.formatted(quarto01.getId(), hoje, inativa.getId());
+
+        mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadInvalido))
+                .andExpect(status().isBadRequest());
+
+        // 2. Reserva para hoje em quarto AGUARDANDO_LIMPEZA com café e Lima Transportes -> 201 Created
+        String payloadReserva = """
+                {
+                  "quartoId": %d,
+                  "nomeHospede": "Roberto Conveniado",
+                  "quantidadePessoas": 2,
+                  "dataCheckin": "%s",
+                  "quantidadeDiarias": 2,
+                  "valorTotal": 440.00,
+                  "cafeManhaIncluso": true,
+                  "faturadoEmpresa": true,
+                  "empresaId": %d
+                }
+                """.formatted(quarto01.getId(), hoje, lima.getId());
+
+        MvcResult resReserva = mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadReserva))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cafeManhaIncluso").value(true))
+                .andExpect(jsonPath("$.faturadoEmpresa").value(true))
+                .andExpect(jsonPath("$.nomeEmpresa").value("Lima Transportes"))
+                .andExpect(jsonPath("$.statusPagamentoEmpresa").value("PENDENTE"))
+                .andReturn();
+
+        Long reservaId = objectMapper.readTree(resReserva.getResponse().getContentAsString()).get("id").asLong();
+
+        // Quarto continua em AGUARDANDO_LIMPEZA até a equipe liberar
+        Quarto q01Atual = quartoRepository.findById(quarto01.getId()).orElseThrow();
+        assertThat(q01Atual.getStatus()).isEqualTo(StatusQuarto.AGUARDANDO_LIMPEZA);
+
+        // 3. Quarto em EM_LIMPEZA também aceita reserva para hoje
+        quarto02.setStatus(StatusQuarto.EM_LIMPEZA);
+        quartoRepository.save(quarto02);
+        String payloadLimpeza = """
+                {
+                  "quartoId": %d,
+                  "nomeHospede": "Ana Limpeza",
+                  "quantidadePessoas": 1,
+                  "dataCheckin": "%s",
+                  "quantidadeDiarias": 1,
+                  "valorTotal": 180.00
+                }
+                """.formatted(quarto02.getId(), hoje);
+
+        mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadLimpeza))
+                .andExpect(status().isCreated());
+
+        // 4. Check-in a partir da reserva sem reenviar empresa/café herda automaticamente da reserva
+        String payloadCheckinHeranca = """
+                {
+                  "quartoId": %d,
+                  "reservaId": %d,
+                  "nomeHospede": "Roberto Conveniado",
+                  "quantidadePessoas": 2,
+                  "dataCheckin": "%s",
+                  "quantidadeDiarias": 2,
+                  "valorPagoCheckin": 0.00,
+                  "valorTotal": 440.00
+                }
+                """.formatted(quarto01.getId(), reservaId, hoje);
+
+        mockMvc.perform(post("/api/hospedagens/checkin")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payloadCheckinHeranca))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cafeManhaIncluso").value(true))
+                .andExpect(jsonPath("$.faturadoEmpresa").value(true))
+                .andExpect(jsonPath("$.nomeEmpresa").value("Lima Transportes"));
+
+        // 5. Execução do scheduler diário (hoje e amanhã) sem webhook configurado não gera erro
+        alertaReservasSchedulerService.notificarReservasDeHoje();
+        alertaReservasSchedulerService.notificarReservasDeAmanha();
     }
 }

@@ -81,4 +81,15 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
                                                        @Param("statuses") Collection<StatusHospedagem> statuses,
                                                        @Param("dataInicio") LocalDate dataInicio,
                                                        @Param("dataFim") LocalDate dataFim);
+
+    @Query("""
+            SELECT h FROM Hospedagem h
+            JOIN FETCH h.quarto q
+            LEFT JOIN FETCH h.empresa e
+            WHERE h.statusHospedagem = :status
+              AND h.dataCheckin = :dataCheckin
+            ORDER BY q.numero ASC, h.id ASC
+            """)
+    List<Hospedagem> buscarReservasPorDataCheckin(@Param("dataCheckin") LocalDate dataCheckin,
+                                                  @Param("status") StatusHospedagem status);
 }

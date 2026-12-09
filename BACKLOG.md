@@ -7,6 +7,23 @@
 
 ## Prioridade Alta
 
+### ✅ Item 13 — Reservas em quartos em limpeza, Café/Empresa na reserva e Alertas de Chegada (Hoje e Amanhã)
+**Status:** Implementado (2026-12-09)
+
+**Solução implementada:**
+- **Reservas para o mesmo dia em limpeza (`HospedagemService`):** Quartos em `AGUARDANDO_LIMPEZA` ou `EM_LIMPEZA` agora aceitam agendamentos para hoje (`LocalDate.now()`), preservando o status de limpeza até a equipe liberar o quarto.
+- **Café da manhã e Empresa conveniada na reserva + herança no check-in:**
+  - Colunas `cafe_manha_incluso`, `faturado_empresa` e `empresa_id` já unificadas na tabela `hospedagens` (desde `V8`).
+  - `ReservaModal` atualizado com checkbox **"Café da manhã incluso"** e opção **"Reserva faturada para empresa"** com `<select>` obrigatório de empresas ativas.
+  - `QuartoCard` exibe selos de café e empresa no box **"Próxima Reserva"**.
+  - `MapaOperacionalPage.handleCheckinDeReserva` e `CheckinModal` herdam automaticamente café da manhã e empresa ao clicar em **"Dar Entrada"**.
+- **Alertas de Reservas Próximas (Painel + `@Scheduled`):**
+  - `MapaOperacionalPage`: faixa compacta recolhível **"Lembretes de Chegada"** com badge de contagem exibindo **Entradas de Hoje** (com botão rápido *"Dar Entrada"*) e **Entradas de Amanhã**.
+  - Backend: `@EnableScheduling` + `AlertaReservasSchedulerService` executando no fuso `America/Sao_Paulo` em horários configuráveis (`ALERTA_RESERVAS_CRON_MANHA` padrão `07:30` e `ALERTA_RESERVAS_CRON_NOITE` padrão `18:00`) com envio opcional para `ALERTA_RESERVAS_WEBHOOK_URL` ou log limpo quando vazio.
+- **Testes:** `devePermitirReservaParaHojeEmLimpezaComCafeEEmpresaEHerdarNoCheckin` validado em `PousadaFluxoOperacionalERelatorioTest`.
+
+---
+
 ### ✅ Item 12 — Refinamento visual e ergonômico (UI/UX) da guia Mapa
 **Status:** Implementado (2026-12-02)
 
