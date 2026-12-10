@@ -7,6 +7,18 @@
 
 ## Prioridade Alta
 
+### ✅ Item 14 — Ajuste de ícones PWA e Web App Manifest para atalho limpo no Desktop
+**Status:** Implementado (2026-12-10)
+
+**Solução implementada:**
+- **Ícones PNG em `frontend/public/`:**
+  - `pwa-192x192.png` e `pwa-512x512.png` gerados em `RGBA` com cantos arredondados e fundo transparente limpo fora do contorno (sem cantos brancos residuais no desktop).
+  - `pwa-maskable-512x512.png` gerado em `RGB` opaco (`#0f172a`) com símbolo centralizado na safe zone (`76%`) para `purpose: "maskable"`.
+  - `apple-touch-icon.png` mantido em `180x180` opaco para iOS.
+- **Manifesto (`vite.config.ts`):** `purpose` separado entre `"any"` (PNGs padrão) e `"maskable"` (`pwa-maskable-512x512.png`).
+
+---
+
 ### ✅ Item 13 — Reservas em quartos em limpeza, Café/Empresa na reserva e Alertas de Chegada (Hoje e Amanhã)
 **Status:** Implementado (2026-12-09)
 
