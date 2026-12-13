@@ -51,9 +51,9 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
   }, [quartoProp, quartoIdSelecionado, quartosDisponiveis]);
 
   const [nomeHospede, setNomeHospede] = useState('');
-  const [quantidadePessoas, setQuantidadePessoas] = useState(2);
+  const [quantidadePessoas, setQuantidadePessoas] = useState(1);
   const [dataCheckin, setDataCheckin] = useState(hojeISO());
-  const [quantidadeDiarias, setQuantidadeDiarias] = useState(2);
+  const [quantidadeDiarias, setQuantidadeDiarias] = useState(1);
   const [valorTotalStr, setValorTotalStr] = useState(
     quartoEfetivo?.diariaPadrao != null
       ? String((quartoEfetivo.diariaPadrao * 2).toFixed(2))
@@ -177,7 +177,7 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
     if (quartoIndisponivel) {
       setErro(
         dispQuartoSelecionado?.motivoIndisponibilidade ||
-          'O quarto selecionado está indisponível para o período escolhido.'
+        'O quarto selecionado está indisponível para o período escolhido.'
       );
       return;
     }
@@ -312,11 +312,10 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
                             key={d.quartoId}
                             type="button"
                             onClick={() => handleTrocarQuarto(d.quartoId)}
-                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition active:scale-95 ${
-                              selecionado
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition active:scale-95 ${selecionado
                                 ? 'bg-emerald-600 text-white shadow-sm'
                                 : 'bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50'
-                            }`}
+                              }`}
                           >
                             Q{d.numero}
                           </button>
@@ -341,11 +340,10 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
                   onChange={(e) =>
                     handleTrocarQuarto(e.target.value === '' ? '' : Number(e.target.value))
                   }
-                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-semibold bg-white ${
-                    quartoIndisponivel
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-semibold bg-white ${quartoIndisponivel
                       ? 'border-rose-400 text-rose-900'
                       : 'border-slate-300 text-slate-900'
-                  }`}
+                    }`}
                 >
                   <option value="">Selecione um quarto...</option>
                   {quartosDisponiveis.map((q) => {
