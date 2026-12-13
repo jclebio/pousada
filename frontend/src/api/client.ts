@@ -4,6 +4,7 @@ import type {
   AtualizarUsuarioPorGerentePayload,
   CheckinPayload,
   CriarUsuarioPayload,
+  DisponibilidadeQuarto,
   EditarHospedagemPayload,
   EmpresaConveniada,
   EmpresaConveniadaPayload,
@@ -295,5 +296,10 @@ export const api = {
     requisitar<TabelaCafe>('/configuracoes/tabela-cafe', {
       method: 'PUT',
       body: JSON.stringify(payload)
-    })
+    }),
+
+  consultarDisponibilidade: (dataEntrada: string, diarias: number) =>
+    requisitar<DisponibilidadeQuarto[]>(
+      `/hospedagens/disponibilidade?dataEntrada=${encodeURIComponent(dataEntrada)}&diarias=${diarias}`
+    )
 };

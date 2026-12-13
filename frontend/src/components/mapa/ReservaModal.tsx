@@ -1,7 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Building2, CalendarClock, Coffee, Minus, Plus, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Building2,
+  CalendarClock,
+  CheckCircle2,
+  Coffee,
+  Loader2,
+  Minus,
+  Plus,
+  X
+} from 'lucide-react';
 import { api } from '../../api/client';
-import type { EmpresaConveniada, QuartoMapa, ReservaPayload } from '../../types';
+import type {
+  DisponibilidadeQuarto,
+  EmpresaConveniada,
+  QuartoMapa,
+  ReservaPayload
+} from '../../types';
 import {
   formatarDataBR,
   hojeISO,
@@ -51,6 +66,11 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
   const [empresaId, setEmpresaId] = useState<number | ''>('');
   const [empresas, setEmpresas] = useState<EmpresaConveniada[]>([]);
   const [erroEmpresas, setErroEmpresas] = useState<string | null>(null);
+
+  // Disponibilidade em tempo real por período
+  const [disponibilidade, setDisponibilidade] = useState<DisponibilidadeQuarto[]>([]);
+  const [carregandoDisp, setCarregandoDisp] = useState(false);
+
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -67,9 +87,62 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
       });
   }, []);
 
+  // Consulta disponibilidade com debounce de 250ms ao alterar data de chegada ou diárias
+  useEffect(() => {
+    if (!dataCheckin || quantidadeDiarias < 1) return;
+    let cancelado = false;
+    setCarregandoDisp(true);
+
+    const timer = window.setTimeout(() => {
+      api
+        .consultarDisponibilidade(dataCheckin, quantidadeDiarias)
+        .then((lista) => {
+          if (!cancelado) {
+            setDisponibilidade(lista);
+          }
+        })
+        .catch(() => {
+          if (!cancelado) {
+            setDisponibilidade([]);
+          }
+        })
+        .finally(() => {
+          if (!cancelado) {
+            setCarregandoDisp(false);
+          }
+        });
+    }, 250);
+
+    return () => {
+      cancelado = true;
+      window.clearTimeout(timer);
+    };
+  }, [dataCheckin, quantidadeDiarias]);
+
   const dataSaida = useMemo(
     () => somarDiasISO(dataCheckin, quantidadeDiarias),
     [dataCheckin, quantidadeDiarias]
+  );
+
+  const dispPorQuartoId = useMemo(() => {
+    const map = new Map<number, DisponibilidadeQuarto>();
+    for (const d of disponibilidade) {
+      map.set(d.quartoId, d);
+    }
+    return map;
+  }, [disponibilidade]);
+
+  const dispQuartoSelecionado = quartoEfetivo
+    ? dispPorQuartoId.get(quartoEfetivo.id) ?? null
+    : null;
+
+  const quartoIndisponivel = Boolean(
+    dispQuartoSelecionado && !dispQuartoSelecionado.disponivelNoPeriodo
+  );
+
+  const quartosLivresPeriodo = useMemo(
+    () => disponibilidade.filter((d) => d.disponivelNoPeriodo),
+    [disponibilidade]
   );
 
   const atualizarDiarias = (nova: number) => {
@@ -81,13 +154,15 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
     }
   };
 
-  // Quando o usuário troca o quarto no select, recalcula o valor sugerido
+  // Quando o usuário troca o quarto no select ou clica num atalho, recalcula o valor sugerido
   const handleTrocarQuarto = (id: number | '') => {
     setQuartoIdSelecionado(id);
+    setErro(null);
     if (id !== '') {
       const q = quartosDisponiveis.find((x) => x.id === id);
-      if (q?.diariaPadrao != null) {
-        setValorTotalStr((q.diariaPadrao * quantidadeDiarias).toFixed(2));
+      const diaria = q?.diariaPadrao ?? dispPorQuartoId.get(id)?.valorDiaria ?? null;
+      if (diaria != null) {
+        setValorTotalStr((diaria * quantidadeDiarias).toFixed(2));
       }
     }
   };
@@ -97,6 +172,13 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
     setErro(null);
     if (!quartoEfetivo) {
       setErro('Selecione um quarto para a reserva.');
+      return;
+    }
+    if (quartoIndisponivel) {
+      setErro(
+        dispQuartoSelecionado?.motivoIndisponibilidade ||
+          'O quarto selecionado está indisponível para o período escolhido.'
+      );
       return;
     }
     if (faturadoEmpresa && empresaId === '') {
@@ -125,7 +207,7 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
     }
   };
 
-  const tituloQuarto = quartoEfetivo ? `Quarto ${quartoEfetivo.numero}` : 'Escolha o Quarto';
+  const tituloQuarto = quartoEfetivo ? `Quarto ${quartoEfetivo.numero}` : 'Nova Reserva';
 
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/60 p-0 sm:p-4">
@@ -135,7 +217,11 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             <h2 className="text-lg font-extrabold text-slate-900">
               Reservar • {tituloQuarto}
             </h2>
-            <p className="text-xs text-slate-500">Agenda uma chegada futura</p>
+            <p className="text-xs text-slate-500">
+              {quartoProp
+                ? 'Verificação automática de disponibilidade para o período'
+                : 'Defina chegada e diárias para ver os quartos livres'}
+            </p>
           </div>
           <button
             type="button"
@@ -153,75 +239,30 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             </div>
           )}
 
-          {/* Select de quarto — só aparece quando não há quarto pré-selecionado */}
-          {!quartoProp && (
+          {/* 1. Período: Data de Chegada + Diárias (priorizado no topo) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-                Quarto *
+                Data Prevista de Chegada *
               </label>
-              <select
+              <input
+                type="date"
                 required
-                value={quartoIdSelecionado}
-                onChange={(e) =>
-                  handleTrocarQuarto(e.target.value === '' ? '' : Number(e.target.value))
-                }
-                className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base bg-white"
-              >
-                <option value="">Selecione um quarto...</option>
-                {quartosDisponiveis.map((q) => (
-                  <option key={q.id} value={q.id}>
-                    Quarto {q.numero}
-                    {q.descricao ? ` — ${q.descricao}` : ''}
-                    {q.diariaPadrao != null ? ` (R$ ${q.diariaPadrao}/noite)` : ''}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-              Nome do Hóspede *
-            </label>
-            <input
-              type="text"
-              required
-              value={nomeHospede}
-              onChange={(e) => setNomeHospede(e.target.value)}
-              placeholder="Ex.: João Pereira"
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Pessoas</label>
-              <div className="flex items-center justify-between rounded-xl border border-slate-300 px-2 py-1.5">
-                <button
-                  type="button"
-                  onClick={() => setQuantidadePessoas((p) => Math.max(1, p - 1))}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100"
-                >
-                  <Minus className="h-4 w-4" />
-                </button>
-                <span className="text-base font-extrabold">{quantidadePessoas}</span>
-                <button
-                  type="button"
-                  onClick={() => setQuantidadePessoas((p) => p + 1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-              </div>
+                value={dataCheckin}
+                onChange={(e) => setDataCheckin(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              />
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">Diárias</label>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                Diárias
+              </label>
               <div className="flex items-center justify-between rounded-xl border border-slate-300 px-2 py-1.5">
                 <button
                   type="button"
                   onClick={() => atualizarDiarias(quantidadeDiarias - 1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 active:scale-95"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -229,7 +270,7 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
                 <button
                   type="button"
                   onClick={() => atualizarDiarias(quantidadeDiarias + 1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100"
+                  className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-100 active:scale-95"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -237,20 +278,7 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
-              Data Prevista de Chegada
-            </label>
-            <input
-              type="date"
-              required
-              value={dataCheckin}
-              onChange={(e) => setDataCheckin(e.target.value)}
-              className="w-full rounded-xl border border-slate-300 px-3.5 py-3 text-base"
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-2xl bg-sky-50 border border-sky-200 px-4 py-3">
+          <div className="flex items-center justify-between rounded-2xl bg-sky-50 border border-sky-200 px-4 py-2.5">
             <span className="flex items-center gap-2 text-xs font-semibold text-sky-900">
               <CalendarClock className="h-4 w-4 text-sky-600" />
               Saída prevista:
@@ -260,6 +288,158 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             </strong>
           </div>
 
+          {/* 2. Faixa de Disponibilidade no Período + Seletor de Quarto */}
+          {!quartoProp ? (
+            <div className="space-y-2.5">
+              {/* Resumo e atalho rápido de quartos livres */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-slate-700">
+                    {carregandoDisp
+                      ? 'Verificando disponibilidade...'
+                      : `${quartosLivresPeriodo.length} de ${disponibilidade.length || quartosDisponiveis.length} quarto(s) livre(s) no período`}
+                  </span>
+                  {carregandoDisp && <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-600" />}
+                </div>
+
+                {!carregandoDisp && disponibilidade.length > 0 && (
+                  quartosLivresPeriodo.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {quartosLivresPeriodo.map((d) => {
+                        const selecionado = quartoIdSelecionado === d.quartoId;
+                        return (
+                          <button
+                            key={d.quartoId}
+                            type="button"
+                            onClick={() => handleTrocarQuarto(d.quartoId)}
+                            className={`rounded-lg px-2.5 py-1 text-xs font-bold transition active:scale-95 ${
+                              selecionado
+                                ? 'bg-emerald-600 text-white shadow-sm'
+                                : 'bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50'
+                            }`}
+                          >
+                            Q{d.numero}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <p className="text-xs font-semibold text-rose-700">
+                      Nenhum quarto disponível para o intervalo selecionado.
+                    </p>
+                  )
+                )}
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                  Quarto *
+                </label>
+                <select
+                  required
+                  value={quartoIdSelecionado}
+                  onChange={(e) =>
+                    handleTrocarQuarto(e.target.value === '' ? '' : Number(e.target.value))
+                  }
+                  className={`w-full rounded-xl border px-3.5 py-3 text-sm font-semibold bg-white ${
+                    quartoIndisponivel
+                      ? 'border-rose-400 text-rose-900'
+                      : 'border-slate-300 text-slate-900'
+                  }`}
+                >
+                  <option value="">Selecione um quarto...</option>
+                  {quartosDisponiveis.map((q) => {
+                    const d = dispPorQuartoId.get(q.id);
+                    const statusTexto = d
+                      ? d.disponivelNoPeriodo
+                        ? ' — ✓ Disponível'
+                        : ` — ✗ Indisponível (${d.motivoIndisponibilidade || 'conflito'})`
+                      : '';
+                    return (
+                      <option key={q.id} value={q.id}>
+                        Quarto {q.numero}
+                        {q.descricao ? ` (${q.descricao})` : ''}
+                        {q.diariaPadrao != null ? ` • R$ ${q.diariaPadrao}/noite` : ''}
+                        {statusTexto}
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Alerta inline de disponibilidade do quarto selecionado (tanto global quanto card específico) */}
+          {quartoEfetivo && !carregandoDisp && dispQuartoSelecionado && (
+            quartoIndisponivel ? (
+              <div className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3 text-xs font-semibold text-rose-800">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
+                <div>
+                  <div>
+                    Quarto {quartoEfetivo.numero} indisponível neste período:{' '}
+                    <span className="font-bold">
+                      {dispQuartoSelecionado.motivoIndisponibilidade}
+                    </span>
+                  </div>
+                  {!quartoProp && quartosLivresPeriodo.length > 0 && (
+                    <div className="mt-1 text-[11px] font-medium text-rose-700">
+                      Selecione um dos quartos livres acima para continuar.
+                    </div>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>
+                  Quarto {quartoEfetivo.numero} disponível para{' '}
+                  {formatarDataBR(dataCheckin, true)} a {formatarDataBR(dataSaida, true)}.
+                </span>
+              </div>
+            )
+          )}
+
+          {/* 3. Dados do Hóspede e Pessoas */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                Nome do Hóspede *
+              </label>
+              <input
+                type="text"
+                required
+                value={nomeHospede}
+                onChange={(e) => setNomeHospede(e.target.value)}
+                placeholder="Ex.: João Pereira"
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
+                Pessoas
+              </label>
+              <div className="flex items-center justify-between rounded-xl border border-slate-300 px-2 py-1.5">
+                <button
+                  type="button"
+                  onClick={() => setQuantidadePessoas((p) => Math.max(1, p - 1))}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100"
+                >
+                  <Minus className="h-4 w-4" />
+                </button>
+                <span className="text-base font-extrabold">{quantidadePessoas}</span>
+                <button
+                  type="button"
+                  onClick={() => setQuantidadePessoas((p) => p + 1)}
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100"
+                >
+                  <Plus className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* 4. Café da manhã e Empresa conveniada */}
           <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5">
             <label className="flex items-center gap-2.5 text-sm font-bold text-slate-800 cursor-pointer select-none">
               <input
@@ -308,6 +488,7 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             )}
           </div>
 
+          {/* 5. Valores e Observação */}
           <div className={faturadoEmpresa ? 'grid grid-cols-1 gap-3' : 'grid grid-cols-2 gap-3'}>
             <div>
               <label className="block text-xs font-bold uppercase text-slate-600 mb-1">
@@ -365,10 +546,14 @@ export const ReservaModal: React.FC<ReservaModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={salvando}
-              className="min-h-[48px] flex-[2] rounded-xl bg-sky-600 px-4 font-bold text-white shadow-md disabled:opacity-60"
+              disabled={salvando || quartoIndisponivel}
+              className="min-h-[48px] flex-[2] rounded-xl bg-sky-600 px-4 font-bold text-white shadow-md hover:bg-sky-700 disabled:opacity-50"
             >
-              {salvando ? 'Salvando...' : 'Confirmar Reserva'}
+              {salvando
+                ? 'Salvando...'
+                : quartoIndisponivel
+                  ? 'Quarto Indisponível'
+                  : 'Confirmar Reserva'}
             </button>
           </div>
         </form>

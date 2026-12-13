@@ -253,6 +253,17 @@ export interface AtualizarTabelaCafePayload {
   observacoes?: string | null;
 }
 
+export interface DisponibilidadeQuarto {
+  quartoId: number;
+  numero: string;
+  descricao: string | null;
+  capacidadeMaxima: number;
+  valorDiaria: number | null;
+  statusAtual: StatusQuarto;
+  disponivelNoPeriodo: boolean;
+  motivoIndisponibilidade: string | null;
+}
+
 export interface DesempenhoQuarto {
   quartoId: number;
   numeroQuarto: string;

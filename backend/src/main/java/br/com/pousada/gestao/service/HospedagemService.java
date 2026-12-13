@@ -11,6 +11,7 @@ import br.com.pousada.gestao.domain.enums.StatusPagamentoEmpresa;
 import br.com.pousada.gestao.domain.enums.StatusQuarto;
 import br.com.pousada.gestao.dto.hospedagem.CheckinRequest;
 import br.com.pousada.gestao.dto.hospedagem.CheckoutRequest;
+import br.com.pousada.gestao.dto.hospedagem.DisponibilidadeQuartoDTO;
 import br.com.pousada.gestao.dto.hospedagem.EditarHospedagemRequest;
 import br.com.pousada.gestao.dto.hospedagem.EstornoRequest;
 import br.com.pousada.gestao.dto.hospedagem.HospedagemResponse;
@@ -292,6 +293,65 @@ public class HospedagemService {
                 .stream()
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<DisponibilidadeQuartoDTO> consultarDisponibilidade(LocalDate dataEntrada, int diarias) {
+        if (dataEntrada == null) {
+            throw new RegraNegocioException("Informe a data de entrada para consultar disponibilidade.");
+        }
+        if (diarias < 1) {
+            throw new RegraNegocioException("A quantidade de diárias deve ser no mínimo 1.");
+        }
+
+        LocalDate dataSaidaPrevista = dataEntrada.plusDays(diarias);
+        LocalDate hoje = LocalDate.now();
+        DateTimeFormatter fmt = DateTimeFormatter.ofPattern("dd/MM");
+
+        List<Quarto> quartosAtivos = quartoRepository.findByAtivoTrueOrderByNumeroAsc();
+        List<Hospedagem> ocupacoes = hospedagemRepository.buscarTodasPorStatuses(
+                Set.of(StatusHospedagem.ATIVA, StatusHospedagem.RESERVADA)
+        );
+
+        return quartosAtivos.stream().map(q -> {
+            String motivo = null;
+
+            // 1. Verifica conflito de datas com hospedagens ativas ou reservas existentes
+            for (Hospedagem h : ocupacoes) {
+                if (!h.getQuarto().getId().equals(q.getId())) {
+                    continue;
+                }
+                if (dataEntrada.isBefore(h.getDataCheckoutPrevista()) && dataSaidaPrevista.isAfter(h.getDataCheckin())) {
+                    String prefixo = h.getStatusHospedagem() == StatusHospedagem.RESERVADA
+                            ? "Reservado para "
+                            : "Ocupado por ";
+                    motivo = prefixo + h.getNomeHospede() + " ("
+                            + h.getDataCheckin().format(fmt) + " a "
+                            + h.getDataCheckoutPrevista().format(fmt) + ")";
+                    break;
+                }
+            }
+
+            // 2. Mesma regra de status físico para chegadas de hoje (permite DISPONIVEL, RESERVADO, AGUARDANDO_LIMPEZA, EM_LIMPEZA)
+            if (motivo == null && !dataEntrada.isAfter(hoje)) {
+                if (q.getStatus() == StatusQuarto.EM_MANUTENCAO) {
+                    motivo = "Quarto em manutenção hoje";
+                } else if (q.getStatus() == StatusQuarto.OCUPADO) {
+                    motivo = "Quarto ocupado hoje";
+                }
+            }
+
+            return new DisponibilidadeQuartoDTO(
+                    q.getId(),
+                    q.getNumero(),
+                    q.getDescricao(),
+                    q.getCapacidadeMaxima(),
+                    q.getDiariaPadrao(),
+                    q.getStatus(),
+                    motivo == null,
+                    motivo
+            );
+        }).toList();
     }
 
     @Transactional(readOnly = true)

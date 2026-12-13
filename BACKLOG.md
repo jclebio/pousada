@@ -7,6 +7,22 @@
 
 ## Prioridade Alta
 
+### ✅ Item 15 — Disponibilidade em tempo real no Modal de Reserva
+**Status:** Implementado (2026-12-13)
+
+**Solução implementada:**
+- **Backend:**
+  - Criado DTO `DisponibilidadeQuartoDTO` e método `HospedagemService.consultarDisponibilidade(dataEntrada, diarias)` reutilizando a mesma regra de conflito de datas e status físico de `registrarReserva`.
+  - Adicionado endpoint `GET /api/hospedagens/disponibilidade?dataEntrada=YYYY-MM-DD&diarias=N` (acessível por `GERENTE` e `ATENDENTE`).
+  - Adicionado teste `deveConsultarDisponibilidadePorPeriodoConsistenteComValidacaoDeConflito` em `PousadaFluxoOperacionalERelatorioTest`.
+- **Frontend (`ReservaModal.tsx`):**
+  - Ordem adaptativa priorizando **Data prevista de chegada** e **Diárias** (com saída prevista calculada) antes da seleção de quarto.
+  - Consulta de disponibilidade em tempo real com debounce de `250ms` ao alterar data ou diárias.
+  - Faixa compacta de quartos livres no período com botões de seleção rápida (`Q01`, `Q02`...) e `<select>` indicando explicitamente `✓ Disponível` ou `✗ Indisponível (motivo)`.
+  - Alerta inline imediato de conflito e desabilitação do botão **"Confirmar Reserva"** enquanto o quarto selecionado estiver indisponível no período.
+
+---
+
 ### ✅ Item 14 — Ajuste de ícones PWA e Web App Manifest para atalho limpo no Desktop
 **Status:** Implementado (2026-12-10)
 

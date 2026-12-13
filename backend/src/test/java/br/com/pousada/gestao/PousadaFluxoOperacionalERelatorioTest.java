@@ -1224,4 +1224,67 @@ class PousadaFluxoOperacionalERelatorioTest {
         alertaReservasSchedulerService.notificarReservasDeHoje();
         alertaReservasSchedulerService.notificarReservasDeAmanha();
     }
+
+    @Test
+    void deveConsultarDisponibilidadePorPeriodoConsistenteComValidacaoDeConflito() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        // Quarto 01 tem reserva de hoje+2 até hoje+5
+        salvarHospedagem(quarto01, "Maria Conflito", hoje.plusDays(2), 3,
+                null, StatusHospedagem.RESERVADA,
+                new BigDecimal("600.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+
+        // Quarto 02 está em AGUARDANDO_LIMPEZA hoje -> disponível para reserva hoje e datas futuras
+        quarto02.setStatus(StatusQuarto.AGUARDANDO_LIMPEZA);
+        quartoRepository.save(quarto02);
+
+        // Consulta para período hoje+3 por 2 diárias (invade reserva do quarto 01, livre no quarto 02)
+        mockMvc.perform(get("/api/hospedagens/disponibilidade")
+                        .param("dataEntrada", hoje.plusDays(3).toString())
+                        .param("diarias", "2")
+                        .header("Authorization", "Bearer " + tokenAtendente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].numero").value("01"))
+                .andExpect(jsonPath("$[0].disponivelNoPeriodo").value(false))
+                .andExpect(jsonPath("$[0].motivoIndisponibilidade").value(org.hamcrest.Matchers.containsString("Maria Conflito")))
+                .andExpect(jsonPath("$[1].numero").value("02"))
+                .andExpect(jsonPath("$[1].disponivelNoPeriodo").value(true))
+                .andExpect(jsonPath("$[1].motivoIndisponibilidade").doesNotExist());
+
+        // Consistência: tentar criar reserva no quarto 01 para hoje+3 (2 diárias) deve retornar 400
+        mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quartoId": %d,
+                                  "nomeHospede": "Outro Hospede",
+                                  "quantidadePessoas": 2,
+                                  "dataCheckin": "%s",
+                                  "quantidadeDiarias": 2,
+                                  "valorTotal": 400.00
+                                }
+                                """.formatted(quarto01.getId(), hoje.plusDays(3))))
+                .andExpect(status().isBadRequest());
+
+        // Quarto 02 em EM_MANUTENCAO hoje -> indisponível para hoje, mas disponível para hoje+5
+        quarto02.setStatus(StatusQuarto.EM_MANUTENCAO);
+        quartoRepository.save(quarto02);
+
+        mockMvc.perform(get("/api/hospedagens/disponibilidade")
+                        .param("dataEntrada", hoje.toString())
+                        .param("diarias", "1")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].disponivelNoPeriodo").value(false))
+                .andExpect(jsonPath("$[1].motivoIndisponibilidade").value("Quarto em manutenção hoje"));
+
+        mockMvc.perform(get("/api/hospedagens/disponibilidade")
+                        .param("dataEntrada", hoje.plusDays(5).toString())
+                        .param("diarias", "2")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].disponivelNoPeriodo").value(true))
+                .andExpect(jsonPath("$[1].disponivelNoPeriodo").value(true));
+    }
 }

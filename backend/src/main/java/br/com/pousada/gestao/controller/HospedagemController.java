@@ -2,6 +2,7 @@ package br.com.pousada.gestao.controller;
 
 import br.com.pousada.gestao.dto.hospedagem.CancelarReservaRequest;
 import br.com.pousada.gestao.dto.hospedagem.CheckinRequest;
+import br.com.pousada.gestao.dto.hospedagem.DisponibilidadeQuartoDTO;
 import br.com.pousada.gestao.dto.hospedagem.EditarHospedagemRequest;
 import br.com.pousada.gestao.dto.hospedagem.EstornoRequest;
 import br.com.pousada.gestao.dto.hospedagem.HospedagemResponse;
@@ -64,6 +65,15 @@ public class HospedagemController {
     @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
     public ResponseEntity<List<HospedagemResponse>> listarReservas() {
         return ResponseEntity.ok(hospedagemService.listarReservasAtivas());
+    }
+
+    @GetMapping("/disponibilidade")
+    @PreAuthorize("hasAnyRole('GERENTE', 'ATENDENTE')")
+    public ResponseEntity<List<DisponibilidadeQuartoDTO>> consultarDisponibilidade(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dataEntrada,
+            @RequestParam(defaultValue = "1") int diarias
+    ) {
+        return ResponseEntity.ok(hospedagemService.consultarDisponibilidade(dataEntrada, diarias));
     }
 
     @GetMapping
