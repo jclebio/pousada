@@ -1334,4 +1334,129 @@ class PousadaFluxoOperacionalERelatorioTest {
         assertThat(quartoRepository.findById(quarto01.getId()).orElseThrow().getStatus())
                 .isEqualTo(StatusQuarto.AGUARDANDO_LIMPEZA);
     }
+
+    @Test
+    void deveRegistrarERetornarTrilhaCompletaDeResponsaveisNoHistorico() throws Exception {
+        criarUsuario("Atendente 2", "atendente2", "atendente123", PerfilUsuario.ATENDENTE);
+        String tokenAtendente2 = login("atendente2", "atendente123");
+        LocalDate hoje = LocalDate.now();
+
+        // 1. Fluxo A -> B -> C: Reserva (Atendente 1) -> Check-in (Atendente 2) -> Check-out (Gerente Geral)
+        MvcResult resReserva = mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quartoId": %d,
+                                  "nomeHospede": "Hospede Trilha",
+                                  "quantidadePessoas": 2,
+                                  "dataCheckin": "%s",
+                                  "quantidadeDiarias": 2,
+                                  "valorTotal": 400.00,
+                                  "valorAntecipado": 100.00
+                                }
+                                """.formatted(quarto01.getId(), hoje)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long reservaId = objectMapper.readTree(resReserva.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/hospedagens/checkin")
+                        .header("Authorization", "Bearer " + tokenAtendente2)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quartoId": %d,
+                                  "reservaId": %d,
+                                  "nomeHospede": "Hospede Trilha",
+                                  "quantidadePessoas": 2,
+                                  "dataCheckin": "%s",
+                                  "quantidadeDiarias": 2,
+                                  "valorPagoCheckin": 300.00,
+                                  "valorAntecipado": 100.00,
+                                  "valorTotal": 400.00
+                                }
+                                """.formatted(quarto01.getId(), reservaId, hoje)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 0.00}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/hospedagens")
+                        .param("status", "FINALIZADA")
+                        .param("nomeHospede", "Hospede Trilha")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].reservadoPorNome").value("Atendente 1"))
+                .andExpect(jsonPath("$.content[0].checkinPorNome").value("Atendente 2"))
+                .andExpect(jsonPath("$.content[0].checkoutPorNome").value("Gerente Geral"));
+
+        // 2. Cancelamento: Reserva (Atendente 1) -> Cancelada (Atendente 2)
+        MvcResult resCancel = mockMvc.perform(post("/api/hospedagens/reserva")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quartoId": %d,
+                                  "nomeHospede": "Hospede Cancelado",
+                                  "quantidadePessoas": 1,
+                                  "dataCheckin": "%s",
+                                  "quantidadeDiarias": 1,
+                                  "valorTotal": 200.00
+                                }
+                                """.formatted(quarto02.getId(), hoje.plusDays(3))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long idCancel = objectMapper.readTree(resCancel.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/hospedagens/" + idCancel + "/cancelar")
+                        .header("Authorization", "Bearer " + tokenAtendente2)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\": \"Desistência do hóspede\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/hospedagens")
+                        .param("status", "CANCELADA")
+                        .param("nomeHospede", "Hospede Cancelado")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].reservadoPorNome").value("Atendente 1"))
+                .andExpect(jsonPath("$.content[0].canceladoPorNome").value("Atendente 2"))
+                .andExpect(jsonPath("$.content[0].motivoCancelamento").value("Desistência do hóspede"));
+
+        // 3. Estorno: Check-in direto (Atendente 1) -> Estornado (Gerente Geral)
+        MvcResult resEstorno = mockMvc.perform(post("/api/hospedagens/checkin")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "quartoId": %d,
+                                  "nomeHospede": "Hospede Estornado",
+                                  "quantidadePessoas": 1,
+                                  "dataCheckin": "%s",
+                                  "quantidadeDiarias": 1,
+                                  "valorPagoCheckin": 200.00
+                                }
+                                """.formatted(quarto02.getId(), hoje)))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Long idEstorno = objectMapper.readTree(resEstorno.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(post("/api/hospedagens/" + idEstorno + "/estornar")
+                        .header("Authorization", "Bearer " + tokenGerente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"motivo\": \"Lançamento em quarto errado\"}"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/hospedagens")
+                        .param("status", "ESTORNADA")
+                        .param("nomeHospede", "Hospede Estornado")
+                        .header("Authorization", "Bearer " + tokenGerente))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].checkinPorNome").value("Atendente 1"))
+                .andExpect(jsonPath("$.content[0].estornadoPorNome").value("Gerente Geral"))
+                .andExpect(jsonPath("$.content[0].motivoEstorno").value("Lançamento em quarto errado"));
+    }
 }

@@ -39,6 +39,28 @@ public class Hospedagem {
     @JoinColumn(name = "usuario_estorno_id")
     private Usuario usuarioEstorno;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reservado_por_usuario_id")
+    private Usuario reservadoPorUsuario;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "checkin_por_usuario_id")
+    private Usuario checkinPorUsuario;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "checkout_por_usuario_id")
+    private Usuario checkoutPorUsuario;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cancelado_por_usuario_id")
+    private Usuario canceladoPorUsuario;
+
+    @Column(name = "cancelado_em")
+    private LocalDateTime canceladoEm;
+
+    @Column(name = "estornado_em")
+    private LocalDateTime estornadoEm;
+
     @Column(name = "nome_hospede", nullable = false, length = 150)
     private String nomeHospede;
 
@@ -179,6 +201,54 @@ public class Hospedagem {
 
     public void setUsuarioEstorno(Usuario usuarioEstorno) {
         this.usuarioEstorno = usuarioEstorno;
+    }
+
+    public Usuario getReservadoPorUsuario() {
+        return reservadoPorUsuario;
+    }
+
+    public void setReservadoPorUsuario(Usuario reservadoPorUsuario) {
+        this.reservadoPorUsuario = reservadoPorUsuario;
+    }
+
+    public Usuario getCheckinPorUsuario() {
+        return checkinPorUsuario;
+    }
+
+    public void setCheckinPorUsuario(Usuario checkinPorUsuario) {
+        this.checkinPorUsuario = checkinPorUsuario;
+    }
+
+    public Usuario getCheckoutPorUsuario() {
+        return checkoutPorUsuario;
+    }
+
+    public void setCheckoutPorUsuario(Usuario checkoutPorUsuario) {
+        this.checkoutPorUsuario = checkoutPorUsuario;
+    }
+
+    public Usuario getCanceladoPorUsuario() {
+        return canceladoPorUsuario;
+    }
+
+    public void setCanceladoPorUsuario(Usuario canceladoPorUsuario) {
+        this.canceladoPorUsuario = canceladoPorUsuario;
+    }
+
+    public LocalDateTime getCanceladoEm() {
+        return canceladoEm;
+    }
+
+    public void setCanceladoEm(LocalDateTime canceladoEm) {
+        this.canceladoEm = canceladoEm;
+    }
+
+    public LocalDateTime getEstornadoEm() {
+        return estornadoEm;
+    }
+
+    public void setEstornadoEm(LocalDateTime estornadoEm) {
+        this.estornadoEm = estornadoEm;
     }
 
     public String getNomeHospede() {

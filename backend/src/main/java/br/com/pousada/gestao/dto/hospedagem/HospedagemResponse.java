@@ -31,6 +31,15 @@ public record HospedagemResponse(
         Long empresaId,
         String nomeEmpresa,
         StatusPagamentoEmpresa statusPagamentoEmpresa,
-        LocalDateTime dataQuitacaoEmpresa
+        LocalDateTime dataQuitacaoEmpresa,
+        String reservadoPorNome,
+        String checkinPorNome,
+        String checkoutPorNome,
+        String canceladoPorNome,
+        String motivoCancelamento,
+        LocalDateTime canceladoEm,
+        String estornadoPorNome,
+        String motivoEstorno,
+        LocalDateTime estornadoEm
 ) {
 }

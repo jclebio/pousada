@@ -7,6 +7,22 @@
 
 ## Prioridade Alta
 
+### ✅ Item 18 — Trilha completa de responsáveis e motivos na guia Histórico
+**Status:** Implementado (2026-12-14)
+
+**Solução implementada:**
+- **Banco de Dados:** Migration Flyway `V10__adicionar_auditoria_etapas_hospedagem_reserva.sql` adicionando `reservado_por_usuario_id`, `checkin_por_usuario_id`, `checkout_por_usuario_id`, `cancelado_por_usuario_id`, `cancelado_em` e `estornado_em` (todas nullable para compatibilidade com registros antigos) na tabela `hospedagens`.
+- **Backend (`Hospedagem`, `HospedagemResponse`, `HospedagemRepository`, `HospedagemService`):**
+  - Grava automaticamente o usuário autenticado em cada etapa (`registrarReserva`, `realizarCheckin` herdando `reservadoPorUsuario`, `realizarCheckout`, `cancelarReserva` e `estornarCheckin`).
+  - `GET /api/hospedagens` retorna `reservadoPorNome`, `checkinPorNome`, `checkoutPorNome`, `canceladoPorNome`, `motivoCancelamento`, `canceladoEm`, `estornadoPorNome`, `motivoEstorno` e `estornadoEm` com tratamento seguro para registros antigos (`null`).
+  - Teste `deveRegistrarERetornarTrilhaCompletaDeResponsaveisNoHistorico` validando Reserva (Usuário A) → Check-in (Usuário B) → Check-out (Usuário C), além de cancelamento e estorno.
+- **Frontend (`HistoricoPage.tsx`, `types/index.ts`):**
+  - `CANCELADA`: exibe bloco destacado com **Cancelado por**, **Motivo** e **Reservado por**.
+  - `ESTORNADA`: exibe bloco destacado com **Estornado por**, **Motivo do estorno** e **Check-in por**.
+  - `FINALIZADA` e `ATIVA`: exibe rodapé compacto com a trilha **Reserva** (ou *"Check-in direto"*), **Check-in** e **Check-out**.
+
+---
+
 ### ✅ Item 17 — Validação de quitação integral no Check-out (bloqueio de saldo pendente + forma de pagamento)
 **Status:** Implementado (2026-12-14)
 

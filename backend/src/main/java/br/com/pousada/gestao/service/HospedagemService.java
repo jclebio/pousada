@@ -153,8 +153,14 @@ public class HospedagemService {
             }
         }
 
+        // Se veio de reserva, garante preservação de quem fez a reserva
+        if (hospedagem.getId() != null && hospedagem.getReservadoPorUsuario() == null && hospedagem.getUsuarioRegistro() != null) {
+            hospedagem.setReservadoPorUsuario(hospedagem.getUsuarioRegistro());
+        }
+
         hospedagem.setQuarto(quarto);
         hospedagem.setUsuarioRegistro(usuario);
+        hospedagem.setCheckinPorUsuario(usuario);
         hospedagem.setNomeHospede(request.nomeHospede().trim());
         hospedagem.setQuantidadePessoas(request.quantidadePessoas());
         hospedagem.setDataCheckin(dataCheckin);
@@ -242,6 +248,7 @@ public class HospedagemService {
         Hospedagem reserva = new Hospedagem();
         reserva.setQuarto(quarto);
         reserva.setUsuarioRegistro(usuario);
+        reserva.setReservadoPorUsuario(usuario);
         reserva.setNomeHospede(request.nomeHospede().trim());
         reserva.setQuantidadePessoas(request.quantidadePessoas());
         reserva.setDataCheckin(dataCheckin);
@@ -440,6 +447,11 @@ public class HospedagemService {
                 root.fetch("quarto", JoinType.LEFT);
                 root.fetch("usuarioRegistro", JoinType.LEFT);
                 root.fetch("empresa", JoinType.LEFT);
+                root.fetch("reservadoPorUsuario", JoinType.LEFT);
+                root.fetch("checkinPorUsuario", JoinType.LEFT);
+                root.fetch("checkoutPorUsuario", JoinType.LEFT);
+                root.fetch("canceladoPorUsuario", JoinType.LEFT);
+                root.fetch("usuarioEstorno", JoinType.LEFT);
             }
 
             if (statuses != null && !statuses.isEmpty()) {
@@ -481,6 +493,8 @@ public class HospedagemService {
 
         hospedagem.setStatusHospedagem(StatusHospedagem.CANCELADA);
         hospedagem.setMotivoCancelamento(motivo);
+        hospedagem.setCanceladoPorUsuario(usuario);
+        hospedagem.setCanceladoEm(LocalDateTime.now());
         Hospedagem salva = hospedagemRepository.save(hospedagem);
 
         // Se o quarto estava com status RESERVADO hoje, verifica se ainda existe outra reserva para hoje
@@ -556,6 +570,7 @@ public class HospedagemService {
         LocalDateTime agora = LocalDateTime.now();
         hospedagem.setDataCheckoutReal(agora);
         hospedagem.setValorPagoCheckout(pagoCheckout);
+        hospedagem.setCheckoutPorUsuario(usuario);
         hospedagem.setStatusHospedagem(StatusHospedagem.FINALIZADA);
         Hospedagem salva = hospedagemRepository.save(hospedagem);
 
@@ -609,6 +624,7 @@ public class HospedagemService {
         hospedagem.setStatusHospedagem(StatusHospedagem.ESTORNADA);
         hospedagem.setUsuarioEstorno(gerente);
         hospedagem.setMotivoEstorno(motivo);
+        hospedagem.setEstornadoEm(LocalDateTime.now());
         Hospedagem salva = hospedagemRepository.save(hospedagem);
 
         quarto.setStatus(StatusQuarto.DISPONIVEL);
@@ -779,6 +795,30 @@ public class HospedagemService {
     }
 
     private HospedagemResponse toResponse(Hospedagem h, String mensagemWhatsapp) {
+        String usuarioRegistroNome = h.getUsuarioRegistro() != null ? h.getUsuarioRegistro().getNome() : null;
+        boolean ehReservaOuCancelada = h.getStatusHospedagem() == StatusHospedagem.RESERVADA
+                || h.getStatusHospedagem() == StatusHospedagem.CANCELADA;
+
+        String reservadoPorNome = h.getReservadoPorUsuario() != null
+                ? h.getReservadoPorUsuario().getNome()
+                : (ehReservaOuCancelada ? usuarioRegistroNome : null);
+
+        String checkinPorNome = h.getCheckinPorUsuario() != null
+                ? h.getCheckinPorUsuario().getNome()
+                : (!ehReservaOuCancelada ? usuarioRegistroNome : null);
+
+        String checkoutPorNome = h.getCheckoutPorUsuario() != null
+                ? h.getCheckoutPorUsuario().getNome()
+                : null;
+
+        String canceladoPorNome = h.getCanceladoPorUsuario() != null
+                ? h.getCanceladoPorUsuario().getNome()
+                : null;
+
+        String estornadoPorNome = h.getUsuarioEstorno() != null
+                ? h.getUsuarioEstorno().getNome()
+                : null;
+
         return new HospedagemResponse(
                 h.getId(),
                 h.getQuarto().getId(),
@@ -796,14 +836,23 @@ public class HospedagemService {
                 h.getValorPagoCheckout(),
                 h.getTotalRecebido(),
                 h.getSaldoAReceber(),
-                h.getUsuarioRegistro() != null ? h.getUsuarioRegistro().getNome() : null,
+                usuarioRegistroNome,
                 mensagemWhatsapp,
                 Boolean.TRUE.equals(h.getCafeManhaIncluso()),
                 Boolean.TRUE.equals(h.getFaturadoEmpresa()),
                 h.getEmpresa() != null ? h.getEmpresa().getId() : null,
                 h.getEmpresa() != null ? h.getEmpresa().getNome() : null,
                 h.getStatusPagamentoEmpresa(),
-                h.getDataQuitacaoEmpresa()
+                h.getDataQuitacaoEmpresa(),
+                reservadoPorNome,
+                checkinPorNome,
+                checkoutPorNome,
+                canceladoPorNome,
+                h.getMotivoCancelamento(),
+                h.getCanceladoEm(),
+                estornadoPorNome,
+                h.getMotivoEstorno(),
+                h.getEstornadoEm()
         );
     }
 

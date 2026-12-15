@@ -121,6 +121,71 @@ const HospedagemCard: React.FC<{ item: ReservaItem }> = ({ item }) => (
         </p>
       </div>
     </div>
+
+    {/* Trilha de Auditoria e Motivos por Status */}
+    {item.statusHospedagem === 'CANCELADA' && (
+      <div className="mt-1 rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-[11px] text-rose-900 space-y-0.5">
+        <div>
+          <span className="font-bold">Cancelado por:</span>{' '}
+          {item.canceladoPorNome || 'Não registrado'}
+        </div>
+        {item.motivoCancelamento && (
+          <div>
+            <span className="font-bold">Motivo:</span> {item.motivoCancelamento}
+          </div>
+        )}
+        {item.reservadoPorNome && (
+          <div className="text-rose-700">
+            <span className="font-semibold">Reservado por:</span> {item.reservadoPorNome}
+          </div>
+        )}
+      </div>
+    )}
+
+    {item.statusHospedagem === 'ESTORNADA' && (
+      <div className="mt-1 rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-950 space-y-0.5">
+        <div>
+          <span className="font-bold">Estornado por:</span>{' '}
+          {item.estornadoPorNome || 'Não registrado'}
+        </div>
+        {item.motivoEstorno && (
+          <div>
+            <span className="font-bold">Motivo do estorno:</span> {item.motivoEstorno}
+          </div>
+        )}
+        {item.checkinPorNome && (
+          <div className="text-amber-800">
+            <span className="font-semibold">Check-in por:</span> {item.checkinPorNome}
+          </div>
+        )}
+      </div>
+    )}
+
+    {(item.statusHospedagem === 'FINALIZADA' || item.statusHospedagem === 'ATIVA') && (
+      <div className="mt-1 pt-2 border-t border-slate-100 flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-600">
+        <span>
+          <strong className="text-slate-700">Reserva:</strong>{' '}
+          {item.reservadoPorNome || 'Check-in direto'}
+        </span>
+        <span>
+          <strong className="text-slate-700">Check-in:</strong>{' '}
+          {item.checkinPorNome || item.registradoPor || 'Não registrado'}
+        </span>
+        {item.statusHospedagem === 'FINALIZADA' && (
+          <span>
+            <strong className="text-slate-700">Check-out:</strong>{' '}
+            {item.checkoutPorNome || 'Não registrado'}
+          </span>
+        )}
+      </div>
+    )}
+
+    {item.statusHospedagem === 'RESERVADA' && (item.reservadoPorNome || item.registradoPor) && (
+      <div className="mt-1 pt-2 border-t border-slate-100 text-[11px] text-slate-600">
+        <strong className="text-slate-700">Reservado por:</strong>{' '}
+        {item.reservadoPorNome || item.registradoPor}
+      </div>
+    )}
   </div>
 );
 

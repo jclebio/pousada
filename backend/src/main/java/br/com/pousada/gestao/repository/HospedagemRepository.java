@@ -52,6 +52,11 @@ public interface HospedagemRepository extends JpaRepository<Hospedagem, Long>, J
             JOIN FETCH h.quarto q
             JOIN FETCH h.usuarioRegistro u
             LEFT JOIN FETCH h.empresa e
+            LEFT JOIN FETCH h.reservadoPorUsuario
+            LEFT JOIN FETCH h.checkinPorUsuario
+            LEFT JOIN FETCH h.checkoutPorUsuario
+            LEFT JOIN FETCH h.canceladoPorUsuario
+            LEFT JOIN FETCH h.usuarioEstorno
             WHERE h.statusHospedagem IN :statuses
             ORDER BY h.dataCheckin ASC, h.id ASC
             """)

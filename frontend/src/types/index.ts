@@ -118,6 +118,15 @@ export interface ReservaItem {
   nomeEmpresa?: string | null;
   statusPagamentoEmpresa?: StatusPagamentoEmpresa | null;
   dataQuitacaoEmpresa?: string | null;
+  reservadoPorNome?: string | null;
+  checkinPorNome?: string | null;
+  checkoutPorNome?: string | null;
+  canceladoPorNome?: string | null;
+  motivoCancelamento?: string | null;
+  canceladoEm?: string | null;
+  estornadoPorNome?: string | null;
+  motivoEstorno?: string | null;
+  estornadoEm?: string | null;
 }
 
 export type HospedagemResponse = ReservaItem;
