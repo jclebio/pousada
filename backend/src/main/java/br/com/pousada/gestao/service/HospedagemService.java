@@ -189,7 +189,11 @@ public class HospedagemService {
                 salva.getValorTotal(),
                 salva.getTotalRecebido(),
                 salva.getSaldoAReceber(),
-                usuario.getNome()
+                usuario.getNome(),
+                Boolean.TRUE.equals(salva.getCafeManhaIncluso()),
+                Boolean.TRUE.equals(salva.getFaturadoEmpresa()),
+                salva.getEmpresa() != null ? salva.getEmpresa().getNome() : null,
+                request.observacaoQuarto()
         );
         String msgWhatsApp = notificacaoWhatsAppService.notificarCheckin(dadosWhatsApp);
 
@@ -280,7 +284,11 @@ public class HospedagemService {
                 dataCheckoutPrevista,
                 salva.getValorTotal(),
                 valorAntecipado,
-                usuario.getNome()
+                usuario.getNome(),
+                Boolean.TRUE.equals(salva.getCafeManhaIncluso()),
+                Boolean.TRUE.equals(salva.getFaturadoEmpresa()),
+                salva.getEmpresa() != null ? salva.getEmpresa().getNome() : null,
+                request.observacaoQuarto()
         );
         String msgReserva = notificacaoWhatsAppService.notificarReserva(dadosReserva);
 
@@ -529,8 +537,20 @@ public class HospedagemService {
                 throw new RegraNegocioException("Hospedagem faturada para empresa não deve ser cobrada no check-out da recepção.");
             }
             pagoCheckout = BigDecimal.ZERO;
-        } else if (pagoCheckout.compareTo(hospedagem.getSaldoAReceber()) > 0) {
-            throw new RegraNegocioException("O valor pago no check-out não pode exceder o saldo a receber.");
+        } else {
+            BigDecimal saldoRestante = hospedagem.getSaldoAReceber();
+            if (pagoCheckout.compareTo(saldoRestante) > 0) {
+                throw new RegraNegocioException("O valor pago no check-out não pode exceder o saldo a receber.");
+            }
+            if (pagoCheckout.compareTo(saldoRestante) < 0) {
+                BigDecimal faltaReceber = saldoRestante.subtract(pagoCheckout);
+                String faltaFormatada = java.text.NumberFormat
+                        .getCurrencyInstance(Locale.of("pt", "BR"))
+                        .format(faltaReceber);
+                throw new RegraNegocioException(
+                        "Não é possível concluir o check-out com saldo pendente. Falta receber " + faltaFormatada + "."
+                );
+            }
         }
 
         LocalDateTime agora = LocalDateTime.now();
@@ -542,12 +562,20 @@ public class HospedagemService {
         String obsLimpeza = (request != null && request.observacaoLimpeza() != null && !request.observacaoLimpeza().isBlank())
                 ? request.observacaoLimpeza().trim()
                 : null;
+        String formaPagamento = (request != null && request.formaPagamento() != null && !request.formaPagamento().isBlank())
+                ? request.formaPagamento().trim()
+                : null;
         quarto.setStatus(StatusQuarto.AGUARDANDO_LIMPEZA);
         quarto.setObservacaoAtual(obsLimpeza);
         quartoRepository.save(quarto);
 
+        String detalheCheckout = "Check-out de " + salva.getNomeHospede() + ".";
+        if (pagoCheckout.compareTo(BigDecimal.ZERO) > 0 && formaPagamento != null) {
+            detalheCheckout = String.format("Check-out de %s (Recebido R$ %.2f via %s).",
+                    salva.getNomeHospede(), pagoCheckout, formaPagamento);
+        }
         registrarHistorico(quarto, salva, usuario, "CHECKOUT", StatusQuarto.OCUPADO, StatusQuarto.AGUARDANDO_LIMPEZA,
-                "Check-out de " + salva.getNomeHospede() + ".");
+                detalheCheckout);
 
         var dadosCheckout = new NotificacaoWhatsAppService.DadosCheckoutWhatsApp(
                 quarto.getNumero(),

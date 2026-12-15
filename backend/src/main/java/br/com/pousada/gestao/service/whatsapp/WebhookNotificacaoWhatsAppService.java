@@ -74,17 +74,7 @@ public class WebhookNotificacaoWhatsAppService implements NotificacaoWhatsAppSer
 
     @Override
     public String notificarReserva(DadosReservaWhatsApp dados) {
-        String msg = FormatadorComprovanteWhatsApp.formatarReserva(
-                dados.numeroQuarto(),
-                dados.nomeHospede(),
-                dados.quantidadePessoas(),
-                dados.dataCheckin(),
-                dados.quantidadeDiarias(),
-                dados.dataCheckoutPrevista(),
-                dados.valorTotal(),
-                dados.valorAntecipado(),
-                dados.atendente()
-        );
+        String msg = FormatadorComprovanteWhatsApp.formatarReserva(dados);
         dispararAssincrono(msg);
         return msg;
     }

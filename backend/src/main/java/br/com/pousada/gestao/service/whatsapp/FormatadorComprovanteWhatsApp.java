@@ -15,27 +15,37 @@ public final class FormatadorComprovanteWhatsApp {
     }
 
     public static String formatarCheckin(NotificacaoWhatsAppService.DadosCheckinWhatsApp d) {
-        return """
-                🏨 *COMPROVANTE DE CHECK-IN*
-                • Quarto: *%s*
-                • Hóspede: %s (%d pessoa(s))
-                • Entrada: %s | Diárias: %d
-                • Saída prevista: *%s*
-                • Valor Total: %s
-                • Recebido até agora: %s
-                • Saldo a Receber: %s
-                • Registrado por: %s""".formatted(
-                d.numeroQuarto(),
-                d.nomeHospede(),
-                d.quantidadePessoas(),
-                d.dataCheckin().format(DATA_FMT),
-                d.quantidadeDiarias(),
-                d.dataCheckoutPrevista().format(DATA_FMT),
-                moeda(d.valorTotal()),
-                moeda(d.totalPago()),
-                moeda(d.saldoAReceber()),
-                d.atendente()
-        );
+        StringBuilder sb = new StringBuilder();
+        sb.append("🏨 *COMPROVANTE DE CHECK-IN*\n");
+        sb.append("• Quarto: *").append(d.numeroQuarto()).append("*\n");
+        sb.append("• Hóspede: ").append(d.nomeHospede()).append(" (").append(d.quantidadePessoas()).append(" pessoa(s))\n");
+        sb.append("• Entrada: ").append(d.dataCheckin().format(DATA_FMT))
+                .append(" | Diárias: ").append(d.quantidadeDiarias()).append("\n");
+        sb.append("• Saída prevista: *").append(d.dataCheckoutPrevista().format(DATA_FMT)).append("*\n");
+
+        if (d.cafeManhaIncluso()) {
+            sb.append("☕ *Café da manhã:* Incluso\n");
+        }
+
+        if (d.faturadoEmpresa() && d.nomeEmpresa() != null && !d.nomeEmpresa().isBlank()) {
+            sb.append("🏢 *Empresa:* ").append(d.nomeEmpresa().trim()).append(" (faturado)\n");
+        }
+
+        sb.append("• Valor Total: ").append(moeda(d.valorTotal())).append("\n");
+
+        if (!d.faturadoEmpresa()) {
+            sb.append("• Recebido até agora: ").append(moeda(d.totalPago())).append("\n");
+            if (d.saldoAReceber() != null && d.saldoAReceber().compareTo(BigDecimal.ZERO) > 0) {
+                sb.append("⚠️ *SALDO A RECEBER: ").append(moeda(d.saldoAReceber())).append("*\n");
+            }
+        }
+
+        if (d.observacoes() != null && !d.observacoes().isBlank()) {
+            sb.append("📝 *Obs.:* ").append(d.observacoes().trim()).append("\n");
+        }
+
+        sb.append("• Registrado por: ").append(d.atendente());
+        return sb.toString();
     }
 
     public static String formatarCheckout(NotificacaoWhatsAppService.DadosCheckoutWhatsApp d) {
@@ -82,34 +92,40 @@ public final class FormatadorComprovanteWhatsApp {
                 • Gerente: %s""".formatted(numeroQuarto, nomeHospede, motivo, gerente);
     }
 
-    public static String formatarReserva(String numeroQuarto,
-                                         String nomeHospede,
-                                         int quantidadePessoas,
-                                         java.time.LocalDate dataCheckin,
-                                         int quantidadeDiarias,
-                                         java.time.LocalDate dataCheckoutPrevista,
-                                         BigDecimal valorTotal,
-                                         BigDecimal valorAntecipado,
-                                         String atendente) {
-        return """
-                📅 *RESERVA REGISTRADA*
-                • Quarto: *%s*
-                • Hóspede: %s (%d pessoa(s))
-                • Entrada: %s | Diárias: %d
-                • Saída prevista: *%s*
-                • Valor Total: %s
-                • Sinal Pago: %s
-                • Registrado por: %s""".formatted(
-                numeroQuarto,
-                nomeHospede,
-                quantidadePessoas,
-                dataCheckin.format(DATA_FMT),
-                quantidadeDiarias,
-                dataCheckoutPrevista.format(DATA_FMT),
-                moeda(valorTotal),
-                moeda(valorAntecipado),
-                atendente
-        );
+    public static String formatarReserva(NotificacaoWhatsAppService.DadosReservaWhatsApp d) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("📅 *RESERVA REGISTRADA*\n");
+        sb.append("• Quarto: *").append(d.numeroQuarto()).append("*\n");
+        sb.append("• Hóspede: ").append(d.nomeHospede()).append(" (").append(d.quantidadePessoas()).append(" pessoa(s))\n");
+        sb.append("• Entrada: ").append(d.dataCheckin().format(DATA_FMT))
+                .append(" | Diárias: ").append(d.quantidadeDiarias()).append("\n");
+        sb.append("• Saída prevista: *").append(d.dataCheckoutPrevista().format(DATA_FMT)).append("*\n");
+
+        if (d.cafeManhaIncluso()) {
+            sb.append("☕ *Café da manhã:* Incluso\n");
+        }
+
+        if (d.faturadoEmpresa() && d.nomeEmpresa() != null && !d.nomeEmpresa().isBlank()) {
+            sb.append("🏢 *Empresa:* ").append(d.nomeEmpresa().trim()).append(" (faturado)\n");
+        }
+
+        sb.append("• Valor Total: ").append(moeda(d.valorTotal())).append("\n");
+
+        if (!d.faturadoEmpresa()) {
+            BigDecimal sinal = d.valorAntecipado() != null ? d.valorAntecipado() : BigDecimal.ZERO;
+            sb.append("• Sinal Pago: ").append(moeda(sinal)).append("\n");
+            BigDecimal saldo = (d.valorTotal() != null ? d.valorTotal() : BigDecimal.ZERO).subtract(sinal);
+            if (saldo.compareTo(BigDecimal.ZERO) > 0) {
+                sb.append("⚠️ *SALDO A RECEBER: ").append(moeda(saldo)).append("*\n");
+            }
+        }
+
+        if (d.observacoes() != null && !d.observacoes().isBlank()) {
+            sb.append("📝 *Obs.:* ").append(d.observacoes().trim()).append("\n");
+        }
+
+        sb.append("• Registrado por: ").append(d.atendente());
+        return sb.toString();
     }
 
     public static String formatarCancelamentoReserva(String numeroQuarto, String nomeHospede, String atendente) {

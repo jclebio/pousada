@@ -218,10 +218,15 @@ export const api = {
       body: JSON.stringify({ motivo })
     }),
 
-  realizarCheckout: (quartoId: number, valorPagoCheckout?: number, observacaoLimpeza?: string) =>
+  realizarCheckout: (
+    quartoId: number,
+    valorPagoCheckout?: number,
+    observacaoLimpeza?: string,
+    formaPagamento?: string
+  ) =>
     requisitar<HospedagemResponse>(`/quartos/${quartoId}/checkout`, {
       method: 'POST',
-      body: JSON.stringify({ valorPagoCheckout, observacaoLimpeza })
+      body: JSON.stringify({ valorPagoCheckout, observacaoLimpeza, formaPagamento })
     }),
 
   estornarHospedagem: (hospedagemId: number, motivo: string) =>

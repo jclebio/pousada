@@ -3,6 +3,7 @@ import { Bell, Building2, CalendarClock, ChevronDown, ChevronUp, Coffee, Plus } 
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { hojeISO, somarDiasISO } from '../utils/formatters';
+import { formatarMensagemCheckinWhatsApp } from '../utils/whatsappFormatter';
 import type {
   CheckinPayload,
   EditarHospedagemPayload,
@@ -211,6 +212,33 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     }
   };
 
+  const handleCopiarWhatsappHospedagem = (quarto: QuartoMapa, origem: 'ATUAL' | 'PROXIMA') => {
+    const alvo = origem === 'ATUAL' ? quarto.hospedagemAtual : quarto.proximaReserva;
+    if (!alvo) return;
+    const isReserva = alvo.statusHospedagem === 'RESERVADA' || origem === 'PROXIMA';
+    const valorPago = isReserva
+      ? alvo.valorAntecipado
+      : (alvo.valorAntecipado ?? 0) + (alvo.valorPagoCheckin ?? 0);
+    const msg = formatarMensagemCheckinWhatsApp({
+      tipo: isReserva ? 'RESERVA' : 'CHECKIN',
+      numeroQuarto: quarto.numero,
+      nomeHospede: alvo.nomeHospede,
+      quantidadePessoas: alvo.quantidadePessoas,
+      dataCheckin: alvo.dataCheckin,
+      quantidadeDiarias: alvo.quantidadeDiarias,
+      dataCheckoutPrevista: alvo.dataCheckoutPrevista,
+      valorTotal: alvo.valorTotal,
+      valorPago,
+      saldoAReceber: alvo.saldoAReceber,
+      cafeManhaIncluso: alvo.cafeManhaIncluso,
+      faturadoEmpresa: alvo.faturadoEmpresa,
+      nomeEmpresa: alvo.nomeEmpresa,
+      observacoes: origem === 'ATUAL' ? quarto.observacaoAtual : null,
+      registradoPor: alvo.registradoPor
+    });
+    onNotificarMensagemWhatsapp?.(msg);
+  };
+
   const handleConfirmarCheckin = async (payload: CheckinPayload) => {
     const res = await api.realizarCheckin(payload);
     setQuartoCheckin(null);
@@ -218,7 +246,26 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     // Voltar ao mapa geral após check-in a partir da lista de reservas
     if (filtro === 'RESERVADO') setFiltro('TODOS');
     exibirToast('Check-in realizado com sucesso!');
-    if (res.mensagemWhatsapp) onNotificarMensagemWhatsapp?.(res.mensagemWhatsapp);
+    const msg =
+      res.mensagemWhatsapp ||
+      formatarMensagemCheckinWhatsApp({
+        tipo: 'CHECKIN',
+        numeroQuarto: res.numeroQuarto,
+        nomeHospede: res.nomeHospede,
+        quantidadePessoas: res.quantidadePessoas,
+        dataCheckin: res.dataCheckin,
+        quantidadeDiarias: res.quantidadeDiarias,
+        dataCheckoutPrevista: res.dataCheckoutPrevista,
+        valorTotal: res.valorTotal,
+        valorPago: res.totalRecebido,
+        saldoAReceber: res.saldoAReceber,
+        cafeManhaIncluso: res.cafeManhaIncluso,
+        faturadoEmpresa: res.faturadoEmpresa,
+        nomeEmpresa: res.nomeEmpresa,
+        observacoes: payload.observacaoQuarto,
+        registradoPor: res.registradoPor
+      });
+    onNotificarMensagemWhatsapp?.(msg);
     await carregarDados();
   };
 
@@ -226,13 +273,41 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
     const res = await api.registrarReserva(payload);
     setQuartoReserva(null);
     exibirToast('Reserva registrada!');
-    if (res.mensagemWhatsapp) onNotificarMensagemWhatsapp?.(res.mensagemWhatsapp);
+    const msg =
+      res.mensagemWhatsapp ||
+      formatarMensagemCheckinWhatsApp({
+        tipo: 'RESERVA',
+        numeroQuarto: res.numeroQuarto,
+        nomeHospede: res.nomeHospede,
+        quantidadePessoas: res.quantidadePessoas,
+        dataCheckin: res.dataCheckin,
+        quantidadeDiarias: res.quantidadeDiarias,
+        dataCheckoutPrevista: res.dataCheckoutPrevista,
+        valorTotal: res.valorTotal,
+        valorPago: res.valorAntecipado,
+        saldoAReceber: res.saldoAReceber,
+        cafeManhaIncluso: res.cafeManhaIncluso,
+        faturadoEmpresa: res.faturadoEmpresa,
+        nomeEmpresa: res.nomeEmpresa,
+        observacoes: payload.observacaoQuarto,
+        registradoPor: res.registradoPor
+      });
+    onNotificarMensagemWhatsapp?.(msg);
     await carregarDados();
   };
 
-  const handleConfirmarCheckout = async (valorPagoCheckout: number, obs?: string) => {
+  const handleConfirmarCheckout = async (
+    valorPagoCheckout: number,
+    obs?: string,
+    formaPagamento?: string
+  ) => {
     if (!quartoCheckout) return;
-    const res = await api.realizarCheckout(quartoCheckout.id, valorPagoCheckout, obs);
+    const res = await api.realizarCheckout(
+      quartoCheckout.id,
+      valorPagoCheckout,
+      obs,
+      formaPagamento
+    );
     setQuartoCheckout(null);
     exibirToast('Check-out concluído! Quarto aguardando limpeza.');
     if (res.mensagemWhatsapp) onNotificarMensagemWhatsapp?.(res.mensagemWhatsapp);
@@ -555,6 +630,7 @@ export const MapaOperacionalPage: React.FC<MapaOperacionalPageProps> = ({
               onAbrirEdicaoQuarto={isVisualizador ? undefined : (q) => setModalQuartoForm({ aberto: true, quarto: q })}
               onAlterarStatusDireto={isVisualizador ? undefined : handleStatusDireto}
               onCancelarReserva={isVisualizador ? undefined : handleCancelarReserva}
+              onCopiarWhatsappHospedagem={isVisualizador ? undefined : handleCopiarWhatsappHospedagem}
             />
           ))}
         </div>

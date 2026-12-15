@@ -7,6 +7,34 @@
 
 ## Prioridade Alta
 
+### ✅ Item 17 — Validação de quitação integral no Check-out (bloqueio de saldo pendente + forma de pagamento)
+**Status:** Implementado (2026-12-14)
+
+**Solução implementada:**
+- **Backend (`HospedagemService.realizarCheckout`, `CheckoutRequest`):**
+  - Em hospedagens particulares (`faturadoEmpresa == false`), valida que `valorPagoCheckout` quita integralmente o `saldoAReceber`; caso contrário, lança `400 Bad Request` com o valor exato faltante (`"Não é possível concluir o check-out com saldo pendente. Falta receber R$ ..."`) dentro de `@Transactional`, mantendo o quarto `OCUPADO` e a hospedagem `ATIVA`.
+  - Adicionado campo opcional `formaPagamento` no `CheckoutRequest`, registrado no `historico_operacoes`.
+  - Preservado o fluxo de check-out sem cobrança no balcão para hospedagens faturadas para empresas conveniadas.
+  - Teste `deveBloquearCheckoutParticularComSaldoPendenteELiberarAposQuitacaoIntegral` validado em `PousadaFluxoOperacionalERelatorioTest`.
+- **Frontend (`CheckoutModal.tsx`, `client.ts`, `MapaOperacionalPage.tsx`):**
+  - Campo de pagamento no check-out inicia vazio (`""`, placeholder `"0,00"`) quando há saldo pendente, acompanhado do botão auxiliar `"Recebi o valor total (R$ ...)"`.
+  - Resumo financeiro claro (**Valor Total**, **Já Pago**, **Saldo a Receber**), aviso inline `"Falta receber: R$ ..."`, seleção obrigatória de **Forma de Pagamento** (Pix, Dinheiro, Cartão Débito, Cartão Crédito) e bloqueio do botão **"Confirmar Saída"** enquanto o saldo não estiver quitado.
+
+---
+
+### ✅ Item 16 — Mensagem WhatsApp de Check-in e Reserva com Saldo em Destaque, Empresa e Observações
+**Status:** Implementado (2026-12-14)
+
+**Solução implementada:**
+- **Backend (`FormatadorComprovanteWhatsApp`, `NotificacaoWhatsAppService`, `HospedagemService`):**
+  - `DadosCheckinWhatsApp` e `DadosReservaWhatsApp` atualizados com `cafeManhaIncluso`, `faturadoEmpresa`, `nomeEmpresa` e `observacoes`.
+  - Formatação condicional: exibe `☕ *Café da manhã:* Incluso`, `🏢 *Empresa:* <nome> (faturado)`, `⚠️ *SALDO A RECEBER: R$ ...*` (somente quando `saldo > 0` e não faturado para empresa) e `📝 *Obs.:* <texto>` (somente quando preenchido).
+- **Frontend (`whatsappFormatter.ts`, `QuartoCard.tsx`, `MapaOperacionalPage.tsx`):**
+  - Criada função utilitária compartilhada `formatarMensagemCheckinWhatsApp` espelhando as mesmas regras condicionais.
+  - Adicionado botão discreto de WhatsApp no card do quarto ocupado/reservado (e no box de Próxima Reserva) para reabrir e copiar o comprovante formatado a qualquer momento pelo `WhatsAppModal`.
+
+---
+
 ### ✅ Item 15 — Disponibilidade em tempo real no Modal de Reserva
 **Status:** Implementado (2026-12-13)
 

@@ -8,6 +8,7 @@ import {
   Coffee,
   LogIn,
   LogOut,
+  MessageSquare,
   MessageSquarePlus,
   Pencil,
   RotateCcw,
@@ -33,6 +34,7 @@ interface QuartoCardProps {
   onCancelarReserva?: (reservaId: number) => void;
   onAbrirRenovacao?: (quarto: QuartoMapa) => void;
   onAbrirEdicaoHospedagem?: (quarto: QuartoMapa) => void;
+  onCopiarWhatsappHospedagem?: (quarto: QuartoMapa, origem: 'ATUAL' | 'PROXIMA') => void;
 }
 
 const ESTILOS_STATUS: Record<
@@ -103,7 +105,8 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
   onAlterarStatusDireto,
   onCancelarReserva,
   onAbrirRenovacao,
-  onAbrirEdicaoHospedagem
+  onAbrirEdicaoHospedagem,
+  onCopiarWhatsappHospedagem
 }) => {
   const estilo = ESTILOS_STATUS[quarto.status];
   const hosp = quarto.hospedagemAtual;
@@ -180,6 +183,16 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                   <Users className="h-3.5 w-3.5" />
                   {hosp.quantidadePessoas}
                 </span>
+                {!ocultarFinanceiro && onCopiarWhatsappHospedagem && (
+                  <button
+                    type="button"
+                    onClick={() => onCopiarWhatsappHospedagem(quarto, 'ATUAL')}
+                    title="Copiar mensagem para WhatsApp"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 active:scale-95"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                  </button>
+                )}
                 {onAbrirEdicaoHospedagem && (
                   <button
                     type="button"
@@ -257,6 +270,16 @@ export const QuartoCard: React.FC<QuartoCardProps> = ({
                   ` • Sinal: ${formatarMoeda(quarto.proximaReserva.valorAntecipado)}`}
               </span>
               <div className="flex items-center gap-2">
+                {!ocultarFinanceiro && onCopiarWhatsappHospedagem && (
+                  <button
+                    type="button"
+                    onClick={() => onCopiarWhatsappHospedagem(quarto, 'PROXIMA')}
+                    title="Copiar resumo da reserva para WhatsApp"
+                    className="inline-flex items-center gap-0.5 font-semibold text-emerald-700 hover:underline active:scale-95"
+                  >
+                    <MessageSquare className="h-3 w-3" />
+                  </button>
+                )}
                 {onAbrirCheckin && (
                   <button
                     type="button"

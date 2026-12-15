@@ -1287,4 +1287,51 @@ class PousadaFluxoOperacionalERelatorioTest {
                 .andExpect(jsonPath("$[0].disponivelNoPeriodo").value(true))
                 .andExpect(jsonPath("$[1].disponivelNoPeriodo").value(true));
     }
+
+    @Test
+    void deveBloquearCheckoutParticularComSaldoPendenteELiberarAposQuitacaoIntegral() throws Exception {
+        LocalDate hoje = LocalDate.now();
+        Hospedagem ativa = salvarHospedagem(quarto01, "Cliente Parcial", hoje, 2,
+                null, StatusHospedagem.ATIVA,
+                new BigDecimal("400.00"), BigDecimal.ZERO, new BigDecimal("220.00"), BigDecimal.ZERO);
+        quarto01.setStatus(StatusQuarto.OCUPADO);
+        quartoRepository.save(quarto01);
+
+        // 1. Tentar check-out com 0,00 -> 400 Bad Request, quarto permanece OCUPADO
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 0.00}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("Falta receber")))
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("180,00")));
+
+        assertThat(quartoRepository.findById(quarto01.getId()).orElseThrow().getStatus())
+                .isEqualTo(StatusQuarto.OCUPADO);
+        assertThat(hospedagemRepository.findById(ativa.getId()).orElseThrow().getStatusHospedagem())
+                .isEqualTo(StatusHospedagem.ATIVA);
+
+        // 2. Tentar check-out com pagamento parcial (80,00 de 180,00) -> 400 Bad Request
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 80.00, \"formaPagamento\": \"PIX\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.mensagem").value(org.hamcrest.Matchers.containsString("100,00")));
+
+        assertThat(quartoRepository.findById(quarto01.getId()).orElseThrow().getStatus())
+                .isEqualTo(StatusQuarto.OCUPADO);
+
+        // 3. Check-out com quitação integral (180,00 via PIX) -> 200 OK e quarto AGUARDANDO_LIMPEZA
+        mockMvc.perform(post("/api/quartos/" + quarto01.getId() + "/checkout")
+                        .header("Authorization", "Bearer " + tokenAtendente)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"valorPagoCheckout\": 180.00, \"formaPagamento\": \"PIX\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.statusHospedagem").value("FINALIZADA"))
+                .andExpect(jsonPath("$.saldoAReceber").value(0));
+
+        assertThat(quartoRepository.findById(quarto01.getId()).orElseThrow().getStatus())
+                .isEqualTo(StatusQuarto.AGUARDANDO_LIMPEZA);
+    }
 }

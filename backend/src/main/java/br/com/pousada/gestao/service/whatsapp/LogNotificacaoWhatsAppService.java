@@ -48,17 +48,7 @@ public class LogNotificacaoWhatsAppService implements NotificacaoWhatsAppService
 
     @Override
     public String notificarReserva(DadosReservaWhatsApp dados) {
-        String msg = FormatadorComprovanteWhatsApp.formatarReserva(
-                dados.numeroQuarto(),
-                dados.nomeHospede(),
-                dados.quantidadePessoas(),
-                dados.dataCheckin(),
-                dados.quantidadeDiarias(),
-                dados.dataCheckoutPrevista(),
-                dados.valorTotal(),
-                dados.valorAntecipado(),
-                dados.atendente()
-        );
+        String msg = FormatadorComprovanteWhatsApp.formatarReserva(dados);
         registrarNoConsole(msg);
         return msg;
     }

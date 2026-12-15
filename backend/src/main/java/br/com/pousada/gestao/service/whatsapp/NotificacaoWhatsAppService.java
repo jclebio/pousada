@@ -16,7 +16,11 @@ public interface NotificacaoWhatsAppService {
             BigDecimal valorTotal,
             BigDecimal totalPago,
             BigDecimal saldoAReceber,
-            String atendente
+            String atendente,
+            boolean cafeManhaIncluso,
+            boolean faturadoEmpresa,
+            String nomeEmpresa,
+            String observacoes
     ) {
     }
 
@@ -39,7 +43,11 @@ public interface NotificacaoWhatsAppService {
             LocalDate dataCheckoutPrevista,
             BigDecimal valorTotal,
             BigDecimal valorAntecipado,
-            String atendente
+            String atendente,
+            boolean cafeManhaIncluso,
+            boolean faturadoEmpresa,
+            String nomeEmpresa,
+            String observacoes
     ) {
     }
 
